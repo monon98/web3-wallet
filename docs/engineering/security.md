@@ -66,7 +66,7 @@
 - **CORS 是浏览器读取边界**：非浏览器客户端不受 CORS 限制；敏感写接口仍依赖会话 + CSRF + 签名校验，不以 CORS 代替鉴权。
 - **全量依赖审计残余**：`pnpm audit` 的高危项集中在 Plasmo / Parcel / 构建工具链；`pnpm audit --prod` 已清零。构建机仍应视为受控环境，升级 Plasmo 时复跑全量审计。
 - **Web CSP / XSS**：当前未配置严格 CSP；Cookie 为 HttpOnly，XSS 不能直接读 token，但仍可代用户发起请求。Web 上线前应补 CSP 与依赖升级策略。
-- **E2E 覆盖范围**：Web 关键路径已由 P4-1 Web 阶段覆盖（`packages/e2e`：登录 / 签名 / 广播 / 三链余额，真实 Fastify + 本地假上游 + 公开测试账户）；**扩展 E2E 尚未覆盖**（加载 MV3 构建、钱包初始化与审批页交互仍待补）。
+- **E2E 覆盖范围**：Web 关键路径已由 P4-1 Web 阶段覆盖（`packages/e2e`：登录 / 签名 / 广播 / 三链余额，真实 Fastify + 本地假上游 + 公开测试账户）；**扩展 E2E 尚未覆盖**（加载 MV3 构建、钱包初始化与审批页交互仍待补），当前已暂停，任务见 [BACKLOG.md](./BACKLOG.md) 的 P4-1 后续 TODO。
 
 ## 5. 复检命令
 

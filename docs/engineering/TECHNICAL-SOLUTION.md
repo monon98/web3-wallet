@@ -563,7 +563,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 ### 阶段 5：质量与发布（持续）
 
-- E2E（Web 关键路径已完成 P4-1 Web 阶段，扩展阶段待补）、商店实际提交与运维监控；安全自检首轮已完成（[security.md](./security.md)），Cookie / CSRF / 文件持久化已由 P4-5 落地，安装 / 升级引导与商店物料已由 P4-3 落地（实际提交待发布账号），Prometheus 指标已由 P4-4 落地；Web CSP 与多实例共享限流 / 缓存 / 会话仍待补
+- E2E（Web 关键路径已完成 P4-1 Web 阶段，扩展阶段已暂停并登记为 TODO）、商店实际提交与运维监控；安全自检首轮已完成（[security.md](./security.md)），Cookie / CSRF / 文件持久化已由 P4-5 落地，安装 / 升级引导与商店物料已由 P4-3 落地（实际提交待发布账号），Prometheus 指标已由 P4-4 落地；Web CSP 与多实例共享限流 / 缓存 / 会话仍待补
 
 **依赖顺序**：阶段 0 → 阶段 1 →（阶段 4 最小合约 + 阶段 3 读链可并行）→ 阶段 2 全链路 → 迭代扩展。
 
@@ -614,7 +614,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 **Auth 与 tx 广播已具备 MVP，统一余额查询已完成 P1 产品化，P4-2 安全自检、P4-5 会话安全生产化、P4-3 安装 / 升级引导及商店物料、P4-4 运维指标已完成**（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计 0 漏洞、HttpOnly Cookie + CSRF + 文件持久化、安全引导与上架文案、Prometheus 指标）；业务 API、多实例共享限流 / 缓存 / 会话、实际商店提交与 Web CSP 仍待迭代（见 [BACKLOG.md](./BACKLOG.md) P4-1 / P4-3 发布项 / 后续与 [security.md](./security.md)）。
 
-**Web E2E（P4-1 Web 阶段）**：[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）使用 Playwright 启动 Next dev（`127.0.0.1:3100`）、真实 Fastify（`8788`）与本地假上游（`8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora），覆盖 `/account` 登录 / 签名 / 广播与 `/balances/{evm,tron,btc}` 余额查询；mock 钱包只转发 EIP-1193 请求，签名在 Node 侧用公开测试账户完成，不访问真实链或第三方 API。根命令 `pnpm test:e2e`，CI 独立 `e2e` job；扩展 E2E 待补。
+**Web E2E（P4-1 Web 阶段）**：[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）使用 Playwright 启动 Next dev（`127.0.0.1:3100`）、真实 Fastify（`8788`）与本地假上游（`8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora），覆盖 `/account` 登录 / 签名 / 广播与 `/balances/{evm,tron,btc}` 余额查询；mock 钱包只转发 EIP-1193 请求，签名在 Node 侧用公开测试账户完成，不访问真实链或第三方 API。根命令 `pnpm test:e2e`，CI 独立 `e2e` job；扩展 E2E 已暂停，任务清单见 [BACKLOG.md](./BACKLOG.md) 的 P4-1 后续 TODO。
 
 ### 合约
 
