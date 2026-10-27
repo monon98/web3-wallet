@@ -75,6 +75,9 @@
 - **0.63** · 2026-10-28
   P4-1 Web E2E 阶段：新增 `packages/e2e`（`@plugin/e2e`），Playwright 在 `127.0.0.1:3100` 启动 Next dev、`8788` 启动真实 Fastify、`8799` 启动假上游（EVM JSON-RPC / Etherscan / TronGrid / Esplora）。EIP-6963 mock provider 只在页面转发请求，签名由 Node 侧 viem + 公开 Hardhat 测试账户完成；覆盖 `/account` 登录 / `personal_sign` / `eth_signTransaction` / 广播 / Cookie 会话刷新，以及 EVM / Tron / BTC 余额查询。根命令 `pnpm test:e2e`，CI 新增独立 `e2e` job（Chromium + `--with-deps`）。§9、§10 与 [web.md](./web.md)、[BACKLOG.md](./BACKLOG.md)、[README.md](../../README.md)、[docs/README.md](../README.md) 同步；扩展 E2E 与服务端多实例共享仍待补。
 
+- **0.64** · 2026-10-28
+  CI 工具链修正：`pnpm/action-setup@v4` 不再在 workflow 中重复指定 `version: 9`，统一读取根 `package.json` 的 `packageManager: pnpm@9.15.4`，修复 `Multiple versions of pnpm specified` / `ERR_PNPM_BAD_PM_VERSION`；[ci.yml](../../.github/workflows/ci.yml) 与 [extension-store-submit.yml](../../.github/workflows/extension-store-submit.yml) 同步。§10 与 [toolchain-and-repo.md](../runbook/toolchain-and-repo.md) 同步。
+
 - **0.42** · 2026-04-23  
   扩展：DApp **bridge** 按功能分子目录（`siteConnect` / `personalSign` / `typedData` / `transaction`），入口仍 **`handleBridgeMessage.ts`** + **`constants.ts`**；桥接类型迁至 **`extension/types/bridge/`**（`~/types/bridge`）；[bridge/README.md](../../apps/extension/src/extension/utils/bridge/README.md)、[bridge/AGENTS.md](../../apps/extension/src/extension/utils/bridge/AGENTS.md)、[apps/extension/AGENTS.md](../../apps/extension/AGENTS.md) 同步
 - **0.41** · 2026-04-23  
@@ -623,4 +626,4 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 ### 根目录
 
-[package.json](../../package.json) monorepo 根（pnpm workspace）；[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）为 Web 关键路径 Playwright E2E。
+[package.json](../../package.json) monorepo 根（pnpm workspace，`packageManager` 为 pnpm 版本唯一来源，CI workflow 不重复指定版本）；[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）为 Web 关键路径 Playwright E2E。

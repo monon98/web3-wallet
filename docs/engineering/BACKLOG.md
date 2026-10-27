@@ -6,7 +6,7 @@
 >
 > **事实来源**：[TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) §5 / §8 / §9 / §10、各 `docs/product/prd-*.md`。
 >
-> **最后更新**：2026-10-25
+> **最后更新**：2026-10-28
 
 ## 执行顺序
 
@@ -45,7 +45,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 
 > **本轮执行记录（2026-10-22）**：P1-1 ~ P1-4 已落地。验证方式：`@plugin/shared` 重建；server `typecheck` / `lint` / `test`（9 项集成测试）；web `typecheck` / `lint` / `next build`；浏览器手工验证 `/balances` 入口及 `/balances/evm`、`/balances/tron`、`/balances/btc` 三张独立页（单链查询、取消、分页、CSV、空态 / 部分失败与 ERC-20 不可达提示；本地 Etherscan 网络不可达时 EVM 原生余额仍正常返回）。
 >
-> **仍存边界**：ERC-20 仍**只依赖 Etherscan**，无备用索引器；缓存 / 限流为**进程内存**，多实例需 Redis 等共享实现；Web 端 E2E 与真实链上大批量回归归入 P4-1 / 后续。
+> **仍存边界**：ERC-20 仍**只依赖 Etherscan**，无备用索引器；缓存 / 限流为**进程内存**，多实例需 Redis 等共享实现；Web 端 E2E 已由 P4-1 Web 阶段落地（`packages/e2e`），扩展 E2E 与真实链上大批量回归仍归 P4-1 / 后续。
 
 ---
 

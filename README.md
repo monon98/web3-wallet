@@ -15,7 +15,7 @@
 ## 要求
 
 - Node.js 20+（**服务端** `apps/server` 的 `engines` 建议 22+，与 CI 一致）
-- [pnpm](https://pnpm.io/) 9（见根目录 `packageManager` 字段）
+- [pnpm](https://pnpm.io/) 9（根目录 `packageManager` 为唯一版本来源；CI workflow 不再单独指定 `version`）
 - 合约开发需安装 [Foundry](https://book.getfoundry.sh/)
 
 ## 常用命令

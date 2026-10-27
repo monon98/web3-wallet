@@ -29,7 +29,7 @@
 | 会话安全         | 通过             | challenge 一次性 5 分钟；session token 为 32 字节随机值，服务端只存 SHA-256 摘要，24 小时过期；Cookie `HttpOnly` + `SameSite` + 生产 `Secure`；会话可文件持久化，重启不丢；token 不进 Web 存储                                                                         |
 | 限流             | 通过（单实例）   | 余额查询匿名 30 / 登录 120 次/分钟；auth challenge / verify 默认 20 次/分钟/IP；固定 60s 窗口、桶数量上限；多实例需 Redis（后续）                                                                                                                                      |
 | 安全响应头       | 通过             | 所有 API 响应补 `x-content-type-options: nosniff`、`x-frame-options: DENY`、`referrer-policy: no-referrer`、`permissions-policy`；auth 响应 `cache-control: no-store`                                                                                                  |
-| 运维指标         | 通过             | P4-4：`GET /metrics` 仅在配置 `SERVER_METRICS_TOKEN` 后开放，Bearer 常量时间比较；未配置返回 404；标签只含路由模板 / 方法 / 状态码 / 上游名，不含地址、URL、API Key 或请求体；指标进程内存、单实例                                                                      |
+| 运维指标         | 通过             | P4-4：`GET /metrics` 仅在配置 `SERVER_METRICS_TOKEN` 后开放，Bearer 常量时间比较；未配置返回 404；标签只含路由模板 / 方法 / 状态码 / 上游名，不含地址、URL、API Key 或请求体；指标进程内存、单实例                                                                     |
 | 代理与客户端 IP  | 通过（默认安全） | 默认 `trustProxy=false`；仅在 `SERVER_TRUST_PROXY=1` 且位于可信反向代理后，才使用 `X-Forwarded-For` 作为限流 IP                                                                                                                                                        |
 | 请求 ID          | 通过             | 客户端 `x-request-id` 仅接受 `[A-Za-z0-9._-]{1,64}`，否则生成 UUID，避免日志注入 / 超长字段                                                                                                                                                                            |
 | 依赖审计         | 通过（运行时）   | `pnpm audit --prod` **0 漏洞**；Next **16.4.2**、Fastify **5.12.7**、`@fastify/*` 已升级；`axios` / `fast-uri` / `ws` / `follow-redirects` / `sass` / `@parcel/watcher` 等通过 `pnpm.overrides` 锁定到修复版本；Plasmo 归入扩展 devDependencies                        |
@@ -66,13 +66,14 @@
 - **CORS 是浏览器读取边界**：非浏览器客户端不受 CORS 限制；敏感写接口仍依赖会话 + CSRF + 签名校验，不以 CORS 代替鉴权。
 - **全量依赖审计残余**：`pnpm audit` 的高危项集中在 Plasmo / Parcel / 构建工具链；`pnpm audit --prod` 已清零。构建机仍应视为受控环境，升级 Plasmo 时复跑全量审计。
 - **Web CSP / XSS**：当前未配置严格 CSP；Cookie 为 HttpOnly，XSS 不能直接读 token，但仍可代用户发起请求。Web 上线前应补 CSP 与依赖升级策略。
-- **E2E 未覆盖**：当前安全测试为服务端集成测试；浏览器端登录 / 签名 / 广播仍由 P4-1 补 E2E。
+- **E2E 覆盖范围**：Web 关键路径已由 P4-1 Web 阶段覆盖（`packages/e2e`：登录 / 签名 / 广播 / 三链余额，真实 Fastify + 本地假上游 + 公开测试账户）；**扩展 E2E 尚未覆盖**（加载 MV3 构建、钱包初始化与审批页交互仍待补）。
 
 ## 5. 复检命令
 
 ```powershell
 pnpm audit --prod
 pnpm --filter @plugin/server test
+pnpm test:e2e
 pnpm typecheck
 pnpm lint
 ```
