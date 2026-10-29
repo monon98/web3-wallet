@@ -8,6 +8,7 @@ import {
   isAddress,
   isHex,
   numberToHex,
+  sha256,
   size,
   toHex
 } from 'viem';
@@ -27,6 +28,7 @@ export {
   isAddress,
   isHex,
   numberToHex,
+  sha256,
   size,
   toHex
 };

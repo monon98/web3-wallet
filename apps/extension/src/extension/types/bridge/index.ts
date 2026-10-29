@@ -5,3 +5,4 @@
 
 export type * from './handlerResult';
 export type * from './pendingStates';
+export type * from './tronPendingStates';

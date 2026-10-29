@@ -69,6 +69,9 @@ export function WalletPanelComposed() {
           sessions={w.siteSessions}
           onRevokeOrigin={(origin) => void w.handleRevokeSiteOrigin(origin)}
           onRevokeAll={() => void w.handleRevokeAllSites()}
+          tronSessions={w.tronSiteSessions}
+          onRevokeTronOrigin={(origin) => void w.handleRevokeTronSiteOrigin(origin)}
+          onRevokeAllTron={() => void w.handleRevokeAllTronSites()}
           authPolicy={w.authPolicy}
           onPolicyChange={w.setAuthPolicy}
           authTimedMinutes={w.authTimedMinutes}

@@ -56,7 +56,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 | P2-1 | 多钱包档案（创建 / 切换 / 删除，按档案隔离账户与站点） | [x]  | 逻辑隔离，切换清空解锁；站点会话与默认账户按档案隔离；手工回归待 P4-1    |
 | P2-2 | 会话级解锁 / 自动锁定                                  | [x]  | 解锁态有 TTL；签名不再每次输入口令；锁定后敏感操作重新验证               |
 | P2-3 | 自定义 RPC 链                                          | [x]  | 可添加 / 编辑 / 删除链；只读 RPC 与切链校验；不破坏内置链                |
-| P2-4 | Tron DApp：`tronweb` + TronLink 风格注入与签名         | [ ]  | 注入目标与 TIP-1193 / TronLink 约定一致；账户请求、消息 / 交易签名可联调 |
+| P2-4 | Tron DApp：`tronweb` + TronLink 风格注入与签名         | [x]  | 注入目标与 TIP-1193 / TronLink 约定一致；账户请求、消息 / 交易签名可联调 |
 | P2-5 | BTC 钱包与签名                                         | [ ]  | 当前仅有地址派生；补齐持有、签名与 DApp 交互边界                         |
 | P2-6 | 已连接站点搜索 / 分组 / 导出                           | [x]  | 站点多时可用；不泄露密钥材料                                             |
 | P2-7 | 生产级 DApp 全量验收                                   | [ ]  | 主流 DApp 连接、签名、交易、切链路径回归                                 |
@@ -66,6 +66,8 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 > **P2-3 执行记录（2026-10-23）**：侧栏「DApp 全局设置 → 网络与自定义 RPC」支持切换内置链、新增 / 编辑 / 删除最多 **20** 个本地自定义 EVM 网络（存储键 `web3_wallet_custom_evm_chains_v1`）。保存时校验 Chain ID 不与内置链 / 已有自定义链重复；新增网络或修改 RPC URL 时调用 `eth_chainId` 确认链一致；RPC URL 仅允许 HTTPS 或 `localhost` / `127.0.0.1` 的 HTTP，拒绝内嵌凭据与 fragment。自定义链进入 `eth_getBalance` / `eth_blockNumber` / `eth_sendRawTransaction` 与 `eth_sendTransaction` / `eth_signTransaction` 的当前链路径；`wallet_switchEthereumChain` 可切换到已配置自定义链，`wallet_addEthereumChain` **不自动添加**未知链（DApp 传入的 `rpcUrls` 不作为信任来源，返回 4902）。RPC URL 不写日志，侧栏仅显示 host。验证：扩展 `typecheck` / `lint` / `plasmo build`；浏览器手工回归待 P4-1。
 >
 > **P2-6 执行记录（2026-10-25）**：侧栏「DApp 全局设置 → 已连接网站」新增搜索、分组与 CSV 导出。搜索不区分大小写，支持 origin / 公开地址及空格分隔组合词；分组可选不分组、按暴露地址、按授权范围（持久 / 定时 / 仅当前标签）。导出仅针对当前筛选结果，字段限定为站点 origin、公开 EVM 地址、授权范围、标签页 ID 与 ISO 过期时间，并做 CSV 公式注入防护与 UTF-8 BOM；不读取或输出私钥、助记词、口令、RPC URL 等其他配置。视图逻辑集中在 `connectedSitesView.ts`，侧栏只负责交互与展示。验证：扩展 `typecheck` / `lint` / `plasmo build`；临时 Node 脚本覆盖筛选、分组、范围文案与 CSV 内容；浏览器手工回归待 P4-1。
+>
+> **P2-4 执行记录（2026-10-29，Stage 1）**：新增 MAIN 世界 `contents/inpageTron.ts`，注入 TIP-1193 `window.tron`、TronLink 兼容 `window.tronLink` 与只做签名的 `window.tronWeb`；请求经独立桥接方法 `tron_request`（`{ method, params }`）进入 background，不复用 `eip1193_request`。Stage 1 **仅 TRON 主网**（`0x2b6653dc`），支持 `eth_chainId` / `eth_accounts` / `eth_requestAccounts` / `tron_requestAccounts`（TronLink `{ code: 200 | 4000 | 4001 }`）/ `tron_signMessage`（TIP-191）/ `tron_signMessageV1`（旧式头）/ `tron_signTransaction` / `tron_disconnect`。连接、消息、交易共用 `chrome.storage.session['web3_wallet_pending_tron_v1']` 与 `tabs/tronApproval.tsx`；与四类 EVM 挂起五者互斥。TRON 站点授权独立存 `web3_wallet_tron_site_sessions_v1`，按 `profileId` 隔离并在删除档案 / 关闭标签时修剪，侧栏单独展示 / 撤销。交易签名前强制 `txCheck`（`raw_data` 必须重序列化为同一 `raw_data_hex` 且哈希等于 `txID`），审批预览只取 `raw_data_hex` 反解；拒绝已签名、非 0 `Permission_id`、`auths`、多合约、owner 不匹配、过期与 9 类之外合约。TVM **不新增解锁缓存**，每次审批输入口令。**未做**：测试网 / 网络切换、`tron_signTypedData`、TronLink 其余旧式方法。验证：扩展 `typecheck` / `lint` / `plasmo build`；TronWeb `txCheck` / `deserializeTransaction` 用 9 类合约及篡改、追加合约、类型不匹配用例跑通；浏览器手工回归待 P4-1。
 
 ## P2-1 多钱包档案（已拍板 2026-10-29）
 

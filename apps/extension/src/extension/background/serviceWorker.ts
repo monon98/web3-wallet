@@ -4,6 +4,7 @@ import {
   RUNTIME_MSG_APPROVE_PERSONAL_SIGN,
   RUNTIME_MSG_APPROVE_SEND_TRANSACTION,
   RUNTIME_MSG_APPROVE_SITE_CONNECT,
+  RUNTIME_MSG_APPROVE_TRON,
   RUNTIME_MSG_APPROVE_TYPED_DATA_SIGN,
   RUNTIME_MSG_DELETE_WALLET_PROFILE,
   RUNTIME_MSG_GET_UNLOCK_STATUS,
@@ -11,6 +12,7 @@ import {
   RUNTIME_MSG_REJECT_PERSONAL_SIGN,
   RUNTIME_MSG_REJECT_SEND_TRANSACTION,
   RUNTIME_MSG_REJECT_SITE_CONNECT,
+  RUNTIME_MSG_REJECT_TRON,
   RUNTIME_MSG_REJECT_TYPED_DATA_SIGN,
   RUNTIME_MSG_SWITCH_WALLET_PROFILE,
   WEB3_WALLET_BRIDGE_RUNTIME_CHANNEL
@@ -28,6 +30,7 @@ import {
   approvePendingSendTransactionAndNotify,
   rejectPendingSendTransactionAndNotify
 } from '~lib/bridge/transaction/resolvePendingSendTransaction';
+import { approvePendingTronAndNotify, rejectPendingTronAndNotify } from '~lib/bridge/tron/resolvePendingTron';
 import {
   approvePendingTypedDataSignAndNotify,
   rejectPendingTypedDataSignAndNotify
@@ -42,6 +45,7 @@ import {
   loadWalletInterfaceMode,
   WALLET_INTERFACE_MODE_STORAGE_KEY
 } from '~lib/walletUi/globalSettings';
+import { revokeTronSiteSessionsForTab } from '~lib/walletUi/tronSiteSessions';
 import { revokeSiteAuthSessionsForTab } from '~lib/walletUi/walletUiState';
 
 /**
@@ -50,10 +54,11 @@ import { revokeSiteAuthSessionsForTab } from '~lib/walletUi/walletUiState';
  * **职责**：按用户设置应用工具栏的弹窗 / 侧栏打开方式、右键菜单；安装/升级时打开安全与使用指南；启动时初始化钱包 UI 状态与站点授权策略；接收两类 `runtime` 消息——
  * （1）连接/签名弹窗的批准或拒绝；（2）隔离内容脚本转发的 {@link BridgeRequest}（网页 DApp → `contents/allUrls` → 本处 → `handleBridgeRequest`）。
  *
- * **生命周期**：标签页关闭或**整页刷新**（非 iframe）时按 tab 撤销站点会话，避免残留授权。
+ * **生命周期**：标签页关闭或**整页刷新**（非 iframe）时按 tab 撤销站点会话（EVM 与 TRON 分开存储，需分别撤销），避免残留授权。
  *
- * **安全**：不记录私钥/助记词/口令；解密后的 viem 账户仅在 background 内存缓存至解锁 TTL（P2-2），
- * 不落盘；签名仍须用户在每个审批弹窗确认（见 `vault/unlockSession` 与 `resolvePending*`）。
+ * **安全**：不记录私钥/助记词/口令；解密后的 viem 账户仅在 background 内存缓存至解锁 TTL（P2-2）；
+ * TRON 签名每次审批都要求口令，不做 TVM 解锁缓存。签名仍须用户在每个审批弹窗确认（见 `vault/unlockSession`、
+ * `vault/tvmSigning` 与 `resolvePending*`）。
  *
  * 架构边界见 `docs/engineering/TECHNICAL-SOLUTION.md` 信任边界与扩展章节。
  */
@@ -109,12 +114,14 @@ chrome.webNavigation.onCommitted.addListener((details) => {
   }
   extLogDebug('tab_sessions_revoked', { reason: 'main_frame_reload', tabId: details.tabId });
   void revokeSiteAuthSessionsForTab(details.tabId);
+  void revokeTronSiteSessionsForTab(details.tabId);
 });
 
 /** 关闭标签即清理其站点会话。 */
 chrome.tabs.onRemoved.addListener((tabId) => {
   extLogDebug('tab_sessions_revoked', { reason: 'tab_removed', tabId });
   void revokeSiteAuthSessionsForTab(tabId);
+  void revokeTronSiteSessionsForTab(tabId);
 });
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -218,6 +225,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (t === RUNTIME_MSG_REJECT_SEND_TRANSACTION) {
       extLogInfo('runtime_reject_send_transaction', { type: t });
       void rejectPendingSendTransactionAndNotify().then(sendResponse);
+      return true;
+    }
+    // --- TRON 审批弹窗（P2-4）：连接 / 消息签名 / 交易签名共用 ---
+    if (t === RUNTIME_MSG_APPROVE_TRON) {
+      extLogInfo('runtime_approve_tron', { type: t });
+      const raw = message as { password?: unknown; selectedAddress?: unknown };
+      const password = typeof raw.password === 'string' ? raw.password : undefined;
+      const selectedAddress = typeof raw.selectedAddress === 'string' ? raw.selectedAddress : undefined;
+      void approvePendingTronAndNotify({ password, selectedAddress }).then(sendResponse);
+      return true;
+    }
+    if (t === RUNTIME_MSG_REJECT_TRON) {
+      extLogInfo('runtime_reject_tron', { type: t });
+      void rejectPendingTronAndNotify().then(sendResponse);
       return true;
     }
     // --- 账户解锁态（P2-2）：审批弹窗按地址读取，侧栏读取全部摘要 ---

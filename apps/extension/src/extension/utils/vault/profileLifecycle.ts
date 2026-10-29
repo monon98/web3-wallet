@@ -1,5 +1,6 @@
 import type { DeleteWalletProfileResult, SwitchWalletProfileResult } from '~/types';
 import { extLogInfo } from '~lib/extensionLog';
+import { revokeTronSiteSessionsForProfile } from '~lib/walletUi/tronSiteSessions';
 import { revokeSiteAuthSessionsForProfile } from '~lib/walletUi/walletUiState';
 
 import { deleteWalletProfileRecord, listWalletProfiles, switchWalletProfile } from './profiles';
@@ -47,7 +48,8 @@ export async function deleteWalletProfile(id: string): Promise<DeleteWalletProfi
   const [removedEvm, removedTvm] = await Promise.all([
     deleteWalletAccountsByProfile(id),
     deleteTvmAccountsByProfile(id),
-    revokeSiteAuthSessionsForProfile(id)
+    revokeSiteAuthSessionsForProfile(id),
+    revokeTronSiteSessionsForProfile(id)
   ]);
 
   const result = await deleteWalletProfileRecord(id);

@@ -16,7 +16,12 @@ export const bridgeMethodSchema = z.enum([
   'signTransaction',
   'sendTransaction',
   /** inpage → content → background 转发的 JSON-RPC；params 为 { method: string; params?: unknown[] } */
-  'eip1193_request'
+  'eip1193_request',
+  /**
+   * TRON(TVM) 桥：params 为 `{ method: string; params?: unknown | unknown[] }`。
+   * 与 `eip1193_request` 分开，避免 TronLink 方法被 EVM 路由消费；方法名单见 `apps/extension` 的 `tronBridge`。
+   */
+  'tron_request'
 ]);
 
 export type BridgeMethod = z.infer<typeof bridgeMethodSchema>;

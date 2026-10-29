@@ -16,7 +16,7 @@
 - **文件名（camelCase）**：`src` 下 `.ts` / `.tsx` 实现与类型文件统一 **小驼峰**；`index.ts`、`background.ts` 等例外与 **`contentScriptWhitelist` ↔ manifest 同步** 见下文「文件命名细则」与 `eslint.config.mjs`。
 - **与 Web 共用的原子 UI**（按钮、表单控件、折叠区块等）放在 **`@plugin/ui`**（`packages/ui`），勿在扩展内重复实现，细则见 `packages/ui/AGENTS.md`；扩展专有布局在 **`src/extension/ui/`**（如 `ui/wallet/`）。
 - **类型**：业务与桥接等 TypeScript 类型放在 **`src/extension/types/`**（按域分文件，`index.ts` 统一导出）；**DApp 桥挂起态与 handler** 见 **`types/bridge/`**（`~/types/bridge`）。实现文件优先 `import type { … } from '~/types'`，避免在 `ui/`、`utils/` 内散落 `export type`（`@plugin/shared` / `@plugin/ui` 类型仍从原包引用）。
-- **DApp 桥**：按功能分子目录（`utils/bridge/siteConnect|personalSign|typedData|transaction`），入口 **`handleBridgeMessage.ts`** 与 **`constants.ts`** 留在 `bridge/` 根；细则见 `src/extension/utils/bridge/AGENTS.md` 与 `bridge/README.md`。
+- **DApp 桥**：按功能分子目录（`utils/bridge/siteConnect|personalSign|typedData|transaction|tron`），入口 **`handleBridgeMessage.ts`** 与 **`constants.ts`** 留在 `bridge/` 根；细则见 `src/extension/utils/bridge/AGENTS.md` 与 `bridge/README.md`。
 - 业务逻辑在 **`src/extension/utils/`**（bridge、vault、`walletUi`、extension 壳层等）、**`src/extension/web3/`**、**`src/extension/background/`**；Plasmo 入口（`background.ts`、`contents/`、`tabs/`）仍在 **`src/`** 根下。
 - 敏感能力（解密、签名、持久化密钥）应经 **background / 统一 messaging** 收敛，避免在 content script 或任意页面上下文直接持有长期明文密钥。
 - 格式化与 Lint：Prettier、ESLint、stylelint（CSS）；`pnpm format`、`pnpm lint`、`pnpm stylelint`。

@@ -1,5 +1,6 @@
 import type { PendingSiteConnect } from './bridge';
 import type { WalletProfile } from './profile';
+import type { TronSiteAuthSession } from './tronSite';
 import type { TvmAccountSummary, WalletAccountSummary } from './vault';
 import type { WalletConnectChoice, WalletImportFlowMode, WalletImportMode, WalletPanelView } from './walletPanel';
 import type { EvmTxSubmitMode, SiteAuthPolicy, SiteAuthSession } from './walletUi';
@@ -125,6 +126,10 @@ export type ConnectedSitesSectionProps = {
   sessions: readonly SiteAuthSession[];
   onRevokeOrigin: (origin: string) => void;
   onRevokeAll: () => void;
+  /** TRON 站点授权（独立存储，不复用 EVM `SiteAuthSession`） */
+  tronSessions: readonly TronSiteAuthSession[];
+  onRevokeTronOrigin: (origin: string) => void;
+  onRevokeAllTron: () => void;
 };
 
 /** 单页聚合：钱包档案、默认 EVM/TVM 账户、全局交易提交方式、已连接网站、站点授权策略 */

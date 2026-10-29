@@ -17,6 +17,7 @@
 - **`personalSign/`**：personal_sign / eth_sign。
 - **`typedData/`**：EIP-712。
 - **`transaction/`**：发送交易 / 仅签名交易。
+- **`tron/`**：TRON(TVM) 连接 / 消息 / 交易签名与挂起存储，经 `tron_request` 分发。
 
 新增能力时：**优先落在对应子目录**，避免根目录继续堆文件。
 

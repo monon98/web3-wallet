@@ -10,7 +10,7 @@
 
 | 部分       | 目录（当前 / 规划）                   | 说明                                                                                                                                                                                                                 |
 | ---------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 浏览器插件 | `apps/extension/`                     | **离线本地钱包**；**Plasmo MV3**、React 19、**UnoCSS**、**viem**、**bip39**；**EIP-1193** 通用 DApp、**多钱包档案**；私钥与签名仅在此端；扩展内与钱包无关的纯工具见 `src/extension/utils/common/`（`~lib/common/*`） |
+| 浏览器插件 | `apps/extension/`                     | **离线本地钱包**；**Plasmo MV3**、React 19、**UnoCSS**、**viem**、**bip39**；**EIP-1193 / TIP-1193** 通用 DApp、**多钱包档案**；私钥与签名仅在此端；扩展内与钱包无关的纯工具见 `src/extension/utils/common/`（`~lib/common/*`） |
 | Web        | `apps/web`（`@plugin/web`）           | **Next.js App Router**、viem、**TanStack Query**；EVM/Tron/BTC 数据以**服务端 API**为主；不持有私钥                                                                                                                  |
 | 服务端     | `apps/server`（`@plugin/server`）     | **Fastify**、**多链 ChainGateway**、**批量地址查询**（骨架阶段）；Drizzle/Prisma 按需；不托管用户私钥                                                                                                                |
 | 合约       | `packages/contracts/`                 | **Foundry**、Solidity 0.8.x；**不含 BTC**；ABI/地址供各端消费                                                                                                                                                        |
@@ -48,7 +48,7 @@
 - **文件命名**：`src/` 下业务文件统一 **lowerCamelCase**（`walletUiState.ts`），目录同理；仅 `index.ts`、`background.ts` 等框架约定文件例外。
 - **TS 路径别名**：**禁止**在 `tsconfig.json` 的 `paths` 声明 `@types` / `@types/*` 指向源码目录（与 npm `@types/*` 冲突）。
 - **扩展入口结构**：Plasmo 入口（`background.ts`、`contents/`、`tabs/`）在 `src/` 根；业务逻辑在 `src/extension/`（`utils/`、`web3/`、`background/`、`hooks/`、`ui/`）。
-- **扩展 bridge**：`utils/bridge/` 按功能分子目录（`siteConnect/`、`personalSign/`、`typedData/`、`transaction/`），入口仍在根目录的 `handleBridgeMessage.ts` 与 `constants.ts`。
+- **扩展 bridge**：`utils/bridge/` 按功能分子目录（`siteConnect/`、`personalSign/`、`typedData/`、`transaction/`、`tron/`），入口仍在根目录的 `handleBridgeMessage.ts` 与 `constants.ts`。
 - **共享 UI 变更**：修改 `@plugin/ui` 导出时，**须同步更新** `docs/engineering/ui.md`（同一任务内完成），无需再确认。
 - **多轮排障**：若问题经多轮才解决，**必须**在对应 `docs/runbook/*.md` 增补条目（现象、根因、处理步骤）。
 - **环境变量**：首次运行需 `cp .env.example .env` 并填写真实值；`SESSION_SECRET`、`ETHERSCAN_API_KEY`、各合约地址 JSON 均为必填或按需填写。

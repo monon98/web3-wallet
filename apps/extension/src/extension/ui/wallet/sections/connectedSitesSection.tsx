@@ -1,7 +1,7 @@
 import { FieldLabel, PanelSection, SelectField, TextInput, UiButton } from '@plugin/ui';
 import { useMemo, useState } from 'react';
 
-import type { ConnectedSitesGroupBy, ConnectedSitesSectionProps, SiteAuthSession } from '~/types';
+import type { ConnectedSitesGroupBy, ConnectedSitesSectionProps, SiteAuthSession, TronSiteAuthSession } from '~/types';
 import {
   exportConnectedSitesCsv,
   filterConnectedSiteSessions,
@@ -20,6 +20,20 @@ function sessionKey(sess: SiteAuthSession): string {
   return `${sess.origin}:${sess.address}:${sess.tabId ?? 'all'}:${sess.expiresAt ?? 'forever'}`;
 }
 
+function tronSessionKey(sess: TronSiteAuthSession): string {
+  return `${sess.origin}:${sess.addressBase58}:${sess.tabId ?? 'all'}:${sess.expiresAt ?? 'forever'}`;
+}
+
+function formatTronSiteScope(sess: TronSiteAuthSession): string {
+  if (sess.expiresAt !== null) {
+    return `定时过期（${new Date(sess.expiresAt).toLocaleString()}）`;
+  }
+  if (sess.tabId !== null) {
+    return '仅当前标签页有效';
+  }
+  return '持续有效（直到手动断开）';
+}
+
 /**
  * 列出全局偏好持久态（`~lib/walletUi/globalSettings` → `loadWalletUiState`）中的站点会话。
  *
@@ -30,7 +44,10 @@ export function ConnectedSitesSection({
   variant = 'panel',
   sessions,
   onRevokeOrigin,
-  onRevokeAll
+  onRevokeAll,
+  tronSessions,
+  onRevokeTronOrigin,
+  onRevokeAllTron
 }: ConnectedSitesSectionProps) {
   const [query, setQuery] = useState('');
   const [groupBy, setGroupBy] = useState<ConnectedSitesGroupBy>('none');
@@ -178,18 +195,60 @@ export function ConnectedSitesSection({
     </>
   );
 
+  const tronList = (
+    <div className='mt-4 border-t border-[var(--ui-border)] pt-3'>
+      <h4 className='text-[11px] font-semibold text-[var(--ui-fg)]'>TRON 已连接网站（{tronSessions.length}）</h4>
+      <p className='mt-1 text-[10px] leading-snug text-[var(--ui-muted-fg)]'>
+        TRON 授权使用独立存储与 Base58 地址，与 EVM 站点会话互不影响。
+      </p>
+      {tronSessions.length === 0 ? (
+        <p className='mt-2 text-[11px] opacity-70'>当前档案暂无已连接的 TRON 网站。</p>
+      ) : (
+        <>
+          <ul className='mt-2 space-y-2'>
+            {tronSessions.map((sess) => (
+              <li
+                key={tronSessionKey(sess)}
+                className='rounded border border-[var(--ui-border)] bg-[var(--ui-surface-1)] p-2'>
+                <div className='break-all font-mono text-[11px] font-medium text-[var(--ui-fg)]'>{sess.origin}</div>
+                <div className='mt-1 text-[10px] text-[var(--ui-muted-fg)]'>
+                  暴露地址：<code className='text-[10px]'>{sess.addressBase58}</code>{' '}
+                  <span className='opacity-70'>({shortAddress(sess.addressBase58)})</span>
+                </div>
+                <p className='mt-1 text-[10px] leading-snug text-[var(--ui-muted-fg)]'>
+                  当前策略：{formatTronSiteScope(sess)}
+                </p>
+                <UiButton variant='danger' size='xs' className='mt-2' onClick={() => onRevokeTronOrigin(sess.origin)}>
+                  断开此 TRON 网站
+                </UiButton>
+              </li>
+            ))}
+          </ul>
+          <UiButton variant='linkDanger' size='xs' className='mt-2 !px-0 !py-0' onClick={() => onRevokeAllTron()}>
+            断开全部 TRON 网站
+          </UiButton>
+        </>
+      )}
+    </div>
+  );
+
   if (variant === 'plain') {
     return (
       <div className='space-y-2'>
-        <h3 className='text-[11px] font-semibold text-[var(--ui-fg)]'>已连接网站（{sessions.length}）</h3>
+        <h3 className='text-[11px] font-semibold text-[var(--ui-fg)]'>已连接网站（EVM {sessions.length}）</h3>
         {list}
+        {tronList}
       </div>
     );
   }
 
   return (
-    <PanelSection title={`已连接网站（${sessions.length}）`} description='仅显示当前钱包档案的站点授权。' tone='muted'>
+    <PanelSection
+      title={`已连接网站（EVM ${sessions.length}）`}
+      description='仅显示当前钱包档案的站点授权。'
+      tone='muted'>
       {list}
+      {tronList}
     </PanelSection>
   );
 }

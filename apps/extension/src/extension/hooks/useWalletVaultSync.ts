@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { EvmTxSubmitMode, SiteAuthSession, TvmAccountSummary, WalletAccountSummary, WalletProfile } from '~/types';
+import type {
+  EvmTxSubmitMode,
+  SiteAuthSession,
+  TronSiteAuthSession,
+  TvmAccountSummary,
+  WalletAccountSummary,
+  WalletProfile
+} from '~/types';
 import { getActiveProfileId, listWalletProfiles, WALLET_PROFILES_STORAGE_KEY } from '~lib/vault/profiles';
 import { listWalletAccountSummaries, WALLET_ACCOUNTS_BUNDLE_STORAGE_KEY } from '~lib/vault/record';
 import { listTvmAccountSummaries, TVM_ACCOUNTS_BUNDLE_STORAGE_KEY } from '~lib/vault/tvmRecord';
 import { loadWalletUiState, WALLET_UI_STATE_STORAGE_KEY } from '~lib/walletUi/globalSettings';
+import { loadTronSiteSessions, TRON_SITE_SESSIONS_STORAGE_KEY } from '~lib/walletUi/tronSiteSessions';
 
 import { useStorageKeyRefresh } from './common/useStorageKeyRefresh';
 import { accountsSectionSummaryText, buildApprovalChoices, connectedSitesSummaryText } from './walletPanelHelpers';
@@ -21,21 +29,24 @@ export function useWalletVaultSync() {
   const [profiles, setProfiles] = useState<WalletProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState('');
   const [siteSessions, setSiteSessions] = useState<SiteAuthSession[]>([]);
+  const [tronSiteSessions, setTronSiteSessions] = useState<TronSiteAuthSession[]>([]);
   const [evmTxSubmitMode, setEvmTxSubmitMode] = useState<EvmTxSubmitMode>('signAndBroadcast');
 
   const refreshVaultUi = useCallback(async () => {
-    const [list, tvmList, profileList, activeId, uiState] = await Promise.all([
+    const [list, tvmList, profileList, activeId, uiState, tronList] = await Promise.all([
       listWalletAccountSummaries(),
       listTvmAccountSummaries(),
       listWalletProfiles(),
       getActiveProfileId(),
-      loadWalletUiState()
+      loadWalletUiState(),
+      loadTronSiteSessions()
     ]);
     setAccounts(list);
     setTvmAccounts(tvmList);
     setProfiles(profileList);
     setActiveProfileId(activeId);
     setSiteSessions([...uiState.siteAuthSessions]);
+    setTronSiteSessions(tronList);
     setEvmTxSubmitMode(uiState.evmTxSubmitMode);
   }, []);
 
@@ -43,7 +54,10 @@ export function useWalletVaultSync() {
 
   const accountsSectionSummary = useMemo(() => accountsSectionSummaryText(accounts), [accounts]);
 
-  const connectedSitesSummary = useMemo(() => connectedSitesSummaryText(siteSessions.length), [siteSessions.length]);
+  const connectedSitesSummary = useMemo(
+    () => connectedSitesSummaryText(siteSessions.length + tronSiteSessions.length),
+    [siteSessions.length, tronSiteSessions.length]
+  );
 
   useEffect(() => {
     void refreshVaultUi();
@@ -54,7 +68,8 @@ export function useWalletVaultSync() {
       WALLET_ACCOUNTS_BUNDLE_STORAGE_KEY,
       TVM_ACCOUNTS_BUNDLE_STORAGE_KEY,
       WALLET_PROFILES_STORAGE_KEY,
-      WALLET_UI_STATE_STORAGE_KEY
+      WALLET_UI_STATE_STORAGE_KEY,
+      TRON_SITE_SESSIONS_STORAGE_KEY
     ],
     refreshVaultUi
   );
@@ -65,6 +80,7 @@ export function useWalletVaultSync() {
     profiles,
     activeProfileId,
     siteSessions,
+    tronSiteSessions,
     evmTxSubmitMode,
     refreshVaultUi,
     approvalChoices,

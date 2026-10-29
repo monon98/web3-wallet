@@ -78,6 +78,9 @@
 - **0.64** · 2026-10-28
   CI 工具链修正：`pnpm/action-setup@v4` 不再在 workflow 中重复指定 `version: 9`，统一读取根 `package.json` 的 `packageManager: pnpm@9.15.4`，修复 `Multiple versions of pnpm specified` / `ERR_PNPM_BAD_PM_VERSION`；[ci.yml](../../.github/workflows/ci.yml) 与 [extension-store-submit.yml](../../.github/workflows/extension-store-submit.yml) 同步。§10 与 [toolchain-and-repo.md](../runbook/toolchain-and-repo.md) 同步。
 
+- **0.66** · 2026-10-29
+  P2-4 Tron DApp（Stage 1）：新增 MAIN 世界 [inpageTron.ts](../../apps/extension/src/contents/inpageTron.ts)，暴露 TIP-1193 `window.tron`（`request` / `on` / `removeListener` / `tronWeb`）、TronLink 兼容入口 `window.tronLink` 与只做签名的 `window.tronWeb` 门面；全部请求经隔离脚本以**独立桥接方法 `tron_request`**（`{ method, params }` 嵌套）进入 background，不复用 `eip1193_request`。Stage 1 仅 **TRON 主网**（`0x2b6653dc`），支持 `eth_chainId` / `eth_accounts` / `eth_requestAccounts` / `tron_requestAccounts` / `tron_signMessage`（TIP-191）/ `tron_signMessageV1`（旧式头）/ `tron_signTransaction` / `tron_disconnect`。连接、消息、交易共用一个 `chrome.storage.session` 挂起槽 `web3_wallet_pending_tron_v1` 与 [tronApproval.tsx](../../apps/extension/src/tabs/tronApproval.tsx) 审批页，并与四类 EVM 挂起**五者互斥**。TRON 站点授权独立存 `chrome.storage.local['web3_wallet_tron_site_sessions_v1']`（按 `profileId` 隔离，删除档案 / 关闭标签时修剪），不复用 EVM `SiteAuthSession`。交易签名前强制 `txCheck`（`raw_data` 必须重序列化为同一 `raw_data_hex`，且哈希等于 `txID`），审批预览只取 `raw_data_hex` 反解结果；拒绝已签名、非 0 `Permission_id`、`auths`、多合约、owner 不匹配、已过期与 9 种之外合约类型。TVM 每次审批都要求 vault 口令（**不新增 TVM 解锁缓存**）。侧栏「已连接网站」增加 TRON 列表与单独撤销。**未做**：测试网 / 网络切换、`tron_signTypedData`、TVM 解锁缓存、TronLink 其余旧式方法。§4.1、§5.1、§9、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[security.md](./security.md)、[prd-extension.md](../product/prd-extension.md)、[PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) 同步。
+
 - **0.65** · 2026-10-29
   P2-1 多钱包档案（逻辑隔离）：新增 `chrome.storage.local['web3_wallet_profiles_v1']`（[profiles.ts](../../apps/extension/src/extension/utils/vault/profiles.ts)），EVM / TVM 账户记录增加可选 `profileId`，旧记录缺省归入稳定的默认档案（`default`）；账户列表、增删改、排序、清空与按地址解密均只作用于当前档案。[walletUiState.ts](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts) 的站点会话增加 `profileId`，UI 只读取当前档案并只修剪当前档案会话；解锁缓存 key 改为 `profileId:address`。切换 / 删除档案经 `RUNTIME_MSG_SWITCH_WALLET_PROFILE` / `RUNTIME_MSG_DELETE_WALLET_PROFILE` 在 Service Worker 执行，切换时调用 `lockAllUnlockedAccounts()`；删除活动档案时切到最近使用的其他档案并清理其账户与会话，且至少保留一个档案。侧栏「DApp 全局设置 → 钱包档案」提供切换、创建、重命名与输入名称确认删除。**未做**：DApp `accountsChanged` 广播、引导式助记词创建 / 恢复、档案级独立口令。§4.1、§9、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[security.md](./security.md)、[prd-extension.md](../product/prd-extension.md)、[PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) 同步。
 
@@ -192,8 +195,8 @@
   - **EVM** 为插件与合约主线基线（`viem`、BIP44 `m/44'/60'/...`）。
   - 产品扩展要求 **Tron** 与 **BTC** 相关能力：**Web 与服务端**优先（含**批量地址信息查询**等，见 [PRODUCT-FEATURES.md](../product/PRODUCT-FEATURES.md)）。
   - **智能合约**仅面向可编程链（当前为 **EVM**；**Tron 合约**若需要另开 ADR），**不包含 BTC**。
-  - **浏览器插件**对 **Tron / BTC** 的钱包与签名能力**后续阶段**落地，不与 EVM MVP 强绑定。
-  - **Tron DApp 钱包形态（插件）**：链上构造、签名与广播相关能力以 **`tronweb`** 为**唯一指定** TypeScript/JavaScript SDK；向页面暴露 **`tronLink.request` 等生态约定注入面**（与 TronLink、TIP-1193 风格 provider 互操作为目标），与 EVM 的 EIP-1193（`window.ethereum`）**分轨**实现。
+  - **浏览器插件**对 **Tron / BTC** 的钱包与签名能力**后续阶段**落地，不与 EVM MVP 强绑定；**Tron DApp Stage 1（P2-4）**已实现连接、TIP-191 / 旧式消息签名与交易签名（仅主网），BTC 钱包仍待后续。
+  - **Tron DApp 钱包形态（插件）**：链上构造、签名与广播相关能力以 **`tronweb`** 为**唯一指定** TypeScript/JavaScript SDK；向页面暴露 **`tronLink.request` 等生态约定注入面**（与 TronLink、TIP-1193 风格 provider 互操作），与 EVM 的 EIP-1193（`window.ethereum`）**分轨**实现。
 - **浏览器插件栈（已定）**：**Plasmo**（**Chrome Manifest V3**）、**React 19**、**TypeScript**、**UnoCSS**、**viem**、**bip39**；代码风格与质量 **ESLint**、**Prettier**、**stylelint**（CSS）；路径别名 `~` → `src/`。实现以 [apps/extension/package.json](../../apps/extension/package.json) 为准，重大升级在 §0 留痕。
 - **Web 栈（已定）**：**Next.js（App Router）+ TypeScript + React**；EVM 侧链交互以 **viem** 为主；**Tron / BTC** 数据以调用**服务端 API**为主，避免在浏览器分散持有各链密钥与 RPC 配置。服务端状态与缓存 **TanStack Query**。
 - **服务端栈（已定）**：**Node.js + TypeScript + Fastify**（HTTP API、**多链 ChainGateway**、**批量地址查询 API**）；需要持久化时 **Drizzle** 或 **Prisma** 二选一，首版可无 DB。
@@ -277,7 +280,7 @@ flowchart TB
 
 #### 职责
 
-密钥派生/导入、加密存储、**多钱包档案**切换、账户切换、签名（消息 / EIP-712 / 交易）、连接授权
+密钥派生/导入、加密存储、**多钱包档案**切换、账户切换、签名（消息 / EIP-712 / EVM 交易 / TRON 消息与交易）、连接授权
 
 #### 产品定位
 
@@ -285,7 +288,7 @@ flowchart TB
 
 #### DApp 兼容
 
-**EVM**：**EIP-1193** provider（如 `window.ethereum`），JSON-RPC 风格；与自有域 **postMessage** 可并存。**Tron**（分期）：以 **`tronweb`** 为底层；注入目标对齐 **TronLink / TIP-1193 风格 `request`**（如 `tron_requestAccounts` 等），**不**复用 `window.ethereum`。
+**EVM**：**EIP-1193** provider（如 `window.ethereum`），JSON-RPC 风格；与自有域 **postMessage** 可并存。**Tron**（P2-4 Stage 1 已实现）：以 **`tronweb`** 为底层；MAIN 世界注入 **`window.tron`**（TIP-1193 `request` / `on` / `removeListener`）与 **`window.tronLink`** 兼容入口，另提供只做签名的 **`window.tronWeb`** 门面；**不**复用 `window.ethereum`。
 
 #### 运行时
 
@@ -293,37 +296,37 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 #### 存储
 
-`chrome.storage.local` 存加密 vault；支持**多钱包档案**（P2-1：`web3_wallet_profiles_v1` 存档案索引与 `activeProfileId`，账户 / 站点会话按 `profileId` 逻辑隔离，不做独立 vault）。可选密码派生密钥（PBKDF2/Argon2 等选型在实现阶段 ADR）。**解锁态仅存 background 进程内存**（不落盘），空闲 TTL 到期、手动锁定、**切换档案**、Service Worker 休眠或浏览器重启即清除。
+`chrome.storage.local` 存加密 vault；支持**多钱包档案**（P2-1：`web3_wallet_profiles_v1` 存档案索引与 `activeProfileId`，账户 / 站点会话按 `profileId` 逻辑隔离，不做独立 vault）。**TRON 站点授权独立存 `web3_wallet_tron_site_sessions_v1`**（P2-4，不复用 EVM `siteAuthSessions`）；TRON 审批挂起态存 `chrome.storage.session['web3_wallet_pending_tron_v1']`，只含交易 / 消息的待签字段与审批预览。可选密码派生密钥（PBKDF2/Argon2 等选型在实现阶段 ADR）。**解锁态仅存 background 进程内存**（不落盘），空闲 TTL 到期、手动锁定、**切换档案**、Service Worker 休眠或浏览器重启即清除；**TVM(Tron) 目前不做解锁缓存**，每次审批都要求 vault 口令。
 
 #### 密码学与链
 
-**EVM**：`viem`（`mnemonicToAccount`、`signMessage`、`signTypedData`、交易序列化与签名）。**Tron**（分期）：**`tronweb`** + Tron HTTP API（FullNode / TronGrid 等）；地址派生 BIP44 **`m/44'/195'/...`** 在 **`extension/web3`** 实现，与 **`vault`** 持久化解耦。
+**EVM**：`viem`（`mnemonicToAccount`、`signMessage`、`signTypedData`、交易序列化与签名）。**Tron**（P2-4 Stage 1）：**`tronweb`** 用于地址转换、TIP-191 / 旧式消息签名、交易签名与本地 `txCheck` / `deserializeTransaction`；扩展只签名、不代广播 Tron 交易。地址派生 BIP44 **`m/44'/195'/...`** 在 **`extension/web3`** 实现，与 **`vault`** 持久化解耦。
 
 #### 多链（分期）
 
-当前实现以 **EVM** 为主。**Tron**：DApp 与链交互库**已定 `tronweb`**，实现分期（产品见 [PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) §A8）。**BTC**：插件内密钥与签名**后续阶段**再评估。
+当前实现以 **EVM** 为主。**Tron**：DApp 连接、消息签名与交易签名 **Stage 1 已实现**（P2-4，仅主网；产品见 [PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) §A8），测试网 / 网络切换与更多 TronLink 旧式方法待后续。**BTC**：插件内密钥与签名**后续阶段**再评估。
 
 #### 与 Web 集成
 
-**路径 A（EVM）**：content script 注入 `window.ethereum`（EIP-1193）；**路径 A′（Tron，分期）**：MAIN 世界注入 **`tronLink` / `tronWeb` 生态约定**（与 Tron DApp 互操作）。**路径 B**：自有域使用 `postMessage` + 扩展 ID 校验 + SDK；可并存
+**路径 A（EVM）**：content script 注入 `window.ethereum`（EIP-1193）；**路径 A′（Tron）**：MAIN 世界注入 **`tron` / `tronLink` / `tronWeb` 生态约定**（与 Tron DApp 互操作，P2-4 Stage 1 已实现）。**路径 B**：自有域使用 `postMessage` + 扩展 ID 校验 + SDK；可并存
 
 #### 当前代码基线
 
-已有 **MV3 [background](../../apps/extension/src/background.ts)**（侧载 [serviceWorker.ts](../../apps/extension/src/extension/background/serviceWorker.ts)）；**隔离世界** [allUrls.ts](../../apps/extension/src/contents/allUrls.ts) 与 **MAIN 世界** [inpageEvm.ts](../../apps/extension/src/contents/inpageEvm.ts)（EIP-1193 / EIP-6963）。
+已有 **MV3 [background](../../apps/extension/src/background.ts)**（侧载 [serviceWorker.ts](../../apps/extension/src/extension/background/serviceWorker.ts)）；**隔离世界** [allUrls.ts](../../apps/extension/src/contents/allUrls.ts)、**MAIN 世界** [inpageEvm.ts](../../apps/extension/src/contents/inpageEvm.ts)（EIP-1193 / EIP-6963）与 [inpageTron.ts](../../apps/extension/src/contents/inpageTron.ts)（TIP-1193 / TronLink，P2-4）。
 
-**bridge**：[handleBridgeMessage.ts](../../apps/extension/src/extension/utils/bridge/handleBridgeMessage.ts)。
+**bridge**：[handleBridgeMessage.ts](../../apps/extension/src/extension/utils/bridge/handleBridgeMessage.ts)；按功能分子目录 [`siteConnect/`](../../apps/extension/src/extension/utils/bridge/siteConnect/)、[`personalSign/`](../../apps/extension/src/extension/utils/bridge/personalSign/)、[`typedData/`](../../apps/extension/src/extension/utils/bridge/typedData/)、[`transaction/`](../../apps/extension/src/extension/utils/bridge/transaction/)、[`tron/`](../../apps/extension/src/extension/utils/bridge/tron/)（P2-4）。
 
 **vault**：[utils/vault/](../../apps/extension/src/extension/utils/vault/)（加密账户包与 [signing.ts](../../apps/extension/src/extension/utils/vault/signing.ts)；**多钱包档案**索引 [profiles.ts](../../apps/extension/src/extension/utils/vault/profiles.ts) 与切换 / 删除编排 [profileLifecycle.ts](../../apps/extension/src/extension/utils/vault/profileLifecycle.ts)；会话级解锁 [unlockSession.ts](../../apps/extension/src/extension/utils/vault/unlockSession.ts) / TTL 设置 [unlockSettings.ts](../../apps/extension/src/extension/utils/vault/unlockSettings.ts)）。
 
-**web3**：[extension/web3/](../../apps/extension/src/extension/web3/)（HD 与 EVM/TVM/BTC 批量地址派生）。
+**web3**：[extension/web3/](../../apps/extension/src/extension/web3/)（HD 与 EVM/TVM/BTC 批量地址派生；TVM 交易校验 [tronTransaction.ts](../../apps/extension/src/extension/web3/tvm/tronTransaction.ts)、TronWeb 封装 [tronWeb.ts](../../apps/extension/src/extension/web3/tvm/tronWeb.ts)）。
 
 **constants**：[extension/constants/](../../apps/extension/src/extension/constants/)（`~/constants`，批量上限等无依赖常量）。
 
-**钱包 UI / 只读 RPC**：[walletUiState.ts](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts)、[readonlyEvmRpc.ts](../../apps/extension/src/extension/utils/walletUi/readonlyEvmRpc.ts)、[customEvmChains.ts](../../apps/extension/src/extension/utils/walletUi/customEvmChains.ts)（自定义链存储 / URL 校验 / `eth_chainId` 探测）、[connectedSitesView.ts](../../apps/extension/src/extension/utils/walletUi/connectedSitesView.ts)（已连接站点搜索 / 分组 / CSV 导出）。
+**钱包 UI / 只读 RPC**：[walletUiState.ts](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts)、[readonlyEvmRpc.ts](../../apps/extension/src/extension/utils/walletUi/readonlyEvmRpc.ts)、[customEvmChains.ts](../../apps/extension/src/extension/utils/walletUi/customEvmChains.ts)（自定义链存储 / URL 校验 / `eth_chainId` 探测）、[connectedSitesView.ts](../../apps/extension/src/extension/utils/walletUi/connectedSitesView.ts)（已连接站点搜索 / 分组 / CSV 导出）、[tronSiteSessions.ts](../../apps/extension/src/extension/utils/walletUi/tronSiteSessions.ts)（TRON 站点授权，P2-4）。
 
-**弹窗 / 侧栏**：[popup.tsx](../../apps/extension/src/popup.tsx) 与 [sidepanel.tsx](../../apps/extension/src/sidepanel.tsx) 共用 [walletPanel.tsx](../../apps/extension/src/extension/ui/wallet/walletPanel.tsx)（含 [connectedSitesSection.tsx](../../apps/extension/src/extension/ui/wallet/sections/connectedSitesSection.tsx) 已连接网站搜索 / 分组 / 导出与断开；全局设置 [globalSettingsView.tsx](../../apps/extension/src/extension/ui/wallet/views/globalSettingsView.tsx)：默认账户 / **工具栏打开方式** / **网络与自定义 RPC** / 交易提交方式 / 站点授权策略 / **账户解锁与自动锁定 TTL**；概览含「安全与使用指南」入口）。工具栏图标默认打开 **popup**；用户可在同一设置页切换为 **sidePanel** 模式（[interfaceMode.ts](../../apps/extension/src/extension/utils/walletUi/interfaceMode.ts)），Service Worker 启动时按当前设置同步动态 action popup 与 `sidePanel.setPanelBehavior`（侧栏模式需清空 popup）；网页右键菜单「打开侧边栏」始终可用。
+**弹窗 / 侧栏**：[popup.tsx](../../apps/extension/src/popup.tsx) 与 [sidepanel.tsx](../../apps/extension/src/sidepanel.tsx) 共用 [walletPanel.tsx](../../apps/extension/src/extension/ui/wallet/walletPanel.tsx)（含 [connectedSitesSection.tsx](../../apps/extension/src/extension/ui/wallet/sections/connectedSitesSection.tsx) 已连接网站搜索 / 分组 / 导出与断开，并单独展示 / 撤销 **TRON** 站点授权；全局设置 [globalSettingsView.tsx](../../apps/extension/src/extension/ui/wallet/views/globalSettingsView.tsx)：默认账户 / **工具栏打开方式** / **网络与自定义 RPC** / 交易提交方式 / 站点授权策略 / **账户解锁与自动锁定 TTL**；概览含「安全与使用指南」入口）。工具栏图标默认打开 **popup**；用户可在同一设置页切换为 **sidePanel** 模式（[interfaceMode.ts](../../apps/extension/src/extension/utils/walletUi/interfaceMode.ts)），Service Worker 启动时按当前设置同步动态 action popup 与 `sidePanel.setPanelBehavior`（侧栏模式需清空 popup）；网页右键菜单「打开侧边栏」始终可用。
 
-**审批与账户 Tab**：[siteConnect](../../apps/extension/src/tabs/siteConnect.tsx)、[signPersonal](../../apps/extension/src/tabs/signPersonal.tsx)、[signTypedData](../../apps/extension/src/tabs/signTypedData.tsx)、[signSendTransaction](../../apps/extension/src/tabs/signSendTransaction.tsx)；账户管理 [evmAccounts](../../apps/extension/src/tabs/evmAccounts.tsx)、[tvmAccounts](../../apps/extension/src/tabs/tvmAccounts.tsx)（TVM 仅生成 / 导入 / 列表，不签名）；[generateAccounts](../../apps/extension/src/tabs/generateAccounts.tsx)（EVM / TVM / BTC 批量派生与导出）；[welcome](../../apps/extension/src/tabs/welcome.tsx)（首次安装 / 升级安全与使用指南）。
+**审批与账户 Tab**：[siteConnect](../../apps/extension/src/tabs/siteConnect.tsx)、[signPersonal](../../apps/extension/src/tabs/signPersonal.tsx)、[signTypedData](../../apps/extension/src/tabs/signTypedData.tsx)、[signSendTransaction](../../apps/extension/src/tabs/signSendTransaction.tsx)、[tronApproval](../../apps/extension/src/tabs/tronApproval.tsx)（TRON 连接 / 消息 / 交易共用，P2-4）；账户管理 [evmAccounts](../../apps/extension/src/tabs/evmAccounts.tsx)、[tvmAccounts](../../apps/extension/src/tabs/tvmAccounts.tsx)（TVM 生成 / 导入 / 列表，签名由 `tronApproval` 承接）；[generateAccounts](../../apps/extension/src/tabs/generateAccounts.tsx)（EVM / TVM / BTC 批量派生与导出）；[welcome](../../apps/extension/src/tabs/welcome.tsx)（首次安装 / 升级安全与使用指南）。
 
 **安装 / 升级引导**：[onboarding.ts](../../apps/extension/src/extension/utils/extension/onboarding.ts) 在 `runtime.onInstalled` 的 `install` / `update` 事件打开引导页；同一版本只自动打开一次（`web3_wallet_onboarding_launch_v1` 只存版本号），安装前台、升级后台，侧栏可随时重开。
 
@@ -333,9 +336,11 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 **交易**：**`eth_sendTransaction`**（口令或已解锁确认；返回哈希或已签名 RLP 由持久化 **`evmTxSubmitMode`** 决定）、**`eth_signTransaction`**（口令或已解锁确认；固定仅返回已签名 RLP）。
 
-**挂起互斥**：连接、`personal_sign`/`eth_sign`、EIP-712、`eth_sendTransaction`/`eth_signTransaction` **四者不得同时挂起**（见 [bridge/constants](../../apps/extension/src/extension/utils/bridge/constants.ts)）。
+**TRON（P2-4 Stage 1）**：MAIN 世界 [inpageTron.ts](../../apps/extension/src/contents/inpageTron.ts) 暴露 `window.tron` / `window.tronLink` / `window.tronWeb`；请求经独立桥接方法 **`tron_request`**（`{ method, params }`）进入 background。支持 `eth_chainId`（固定 `0x2b6653dc`）、`eth_accounts`、`eth_requestAccounts`（返回 Base58 数组）、`tron_requestAccounts`（TronLink `{ code: 200 | 4000 | 4001 }`）、`tron_signMessage`（TIP-191）、`tron_signMessageV1`（旧式 `\x19TRON Signed Message:\n32` 头）、`tron_signTransaction`、`tron_disconnect`。连接 / 消息 / 交易共用 [tronApproval.tsx](../../apps/extension/src/tabs/tronApproval.tsx) 与 `chrome.storage.session['web3_wallet_pending_tron_v1']`。交易签名前由 [tronTransaction.ts](../../apps/extension/src/extension/web3/tvm/tronTransaction.ts) 校验 `raw_data` ↔ `raw_data_hex` ↔ `txID` 一致，审批预览只取 `raw_data_hex` 反解结果；仅支持单合约与 9 种白名单类型（转账 / 触发合约 / TRC-10 转账 / 冻结 / 解冻 / 代理 / 解代理 / 提取奖励 / 投票），拒绝附加签名、非 0 权限、`auths`、owner 不匹配、过期或未知类型。签名在 background 内按 `tvmSigning.ts` 逐次口令解密，**不缓存 TVM 明文账户**。
 
-**仍未实现或受限**：**Tron DApp**（`tronweb` + TronLink 风格注入）仅技术方案已定，**代码未接**；**BTC** 仅地址派生工具（钱包 / 签名未实现）。**多钱包档案**已完成 P2-1 的逻辑隔离与侧栏管理，但**不含**引导式助记词创建 / 恢复、档案级独立口令与 DApp `accountsChanged` 广播。**自定义 RPC 链**已实现（P2-3），但仅限用户显式添加，DApp 不能自动新增。**会话解锁**已实现（P2-2），但只存在于 background 内存，切换档案、MV3 Service Worker 被回收或浏览器重启后即失效，不是跨会话持久解锁。**已连接站点搜索 / 分组 / 导出**已实现（P2-6），导出仅限公开站点元数据。**首次安装 / 升级引导与商店物料**已完成 P4-3（仓库侧；实际提交待公开链接与商店账号）。明细表见 [extension.md](./extension.md)「EIP-1193 当前能力」。
+**挂起互斥**：EVM 连接、`personal_sign`/`eth_sign`、EIP-712、`eth_sendTransaction`/`eth_signTransaction` 与 **TRON 连接 / 消息 / 交易** **五类不得同时挂起**（见 [bridge/constants](../../apps/extension/src/extension/utils/bridge/constants.ts) 与 [tronBridge.ts](../../apps/extension/src/extension/utils/bridge/tron/tronBridge.ts)）。
+
+**仍未实现或受限**：**TRON** 仅主网、无网络切换 / 测试网，无 `tron_signTypedData` 与 TVM 解锁缓存，TronLink 旧式方法只覆盖连接与三类签名；**BTC** 仅地址派生工具（钱包 / 签名未实现）。**多钱包档案**已完成 P2-1 的逻辑隔离与侧栏管理，但**不含**引导式助记词创建 / 恢复、档案级独立口令与 DApp `accountsChanged` 广播。**自定义 RPC 链**已实现（P2-3），但仅限用户显式添加，DApp 不能自动新增。**会话解锁**已实现（P2-2），但只存在于 background 内存，切换档案、MV3 Service Worker 被回收或浏览器重启后即失效，不是跨会话持久解锁；**TVM 不适用该缓存**。**已连接站点搜索 / 分组 / 导出**已实现（P2-6），导出仅限公开站点元数据。**首次安装 / 升级引导与商店物料**已完成 P4-3（仓库侧；实际提交待公开链接与商店账号）。明细表见 [extension.md](./extension.md)「EIP-1193 当前能力」与「Tron DApp」。
 
 #### 开发态可观测性（扩展日志索引）
 
@@ -408,9 +413,11 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 建议统一信封（示例字段名）：
 
 - `id`：请求关联 ID
-- `method`：如 `connect` | `disconnect` | `eth_accounts` | `signMessage` | `signTypedData` | `signTransaction` | `sendTransaction`（若走 EIP-1193）
+- `method`：如 `connect` | `disconnect` | `eth_accounts` | `signMessage` | `signTypedData` | `signTransaction` | `sendTransaction`（若走 EIP-1193）；TRON 使用独立方法 **`tron_request`**，其 `params` 为 `{ method, params }`（`method` 取 `eth_chainId` / `eth_accounts` / `eth_requestAccounts` / `tron_requestAccounts` / `tron_signMessage` / `tron_signMessageV1` / `tron_signTransaction` / `tron_disconnect`），**不**复用 `eip1193_request`
 - `params`：方法参数（链 ID、raw 交易、typed data 等）
 - `error`：`code` + `message`（与 EIP-1193 错误风格对齐便于 Web 处理）
+
+**TRON 返回约定**：`eth_requestAccounts` 返回 Base58 `string[]`；`tron_requestAccounts` 返回 `{ code }`（`200` 已授权 / `4000` 并发挂起 / `4001` 拒绝）；消息签名返回 `{ signature }`；交易签名返回签名后的完整交易对象（含 `signature` 数组）。网页侧 `window.tronLink.request` 会为签名结果补 `{ code: 200 }`。
 
 **约束**：响应中不得包含 `privateKey`、`mnemonic`；仅 `address`、`signature`、`rawTransaction` 等。
 
@@ -518,7 +525,7 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 | 代理伪造客户端 IP    | `SERVER_TRUST_PROXY` 默认关闭；仅可信反向代理后开启                                              |
 | XSS 窃取会话         | Cookie 为 HttpOnly，XSS 不能直接读 token；仍需补 Web CSP 并减少内联脚本                          |
 | 扩展权限过大         | `host_permissions` 最小化；按需申请                                                              |
-| 钓鱼签名             | 签名 UI 展示解码后的合约、函数、金额、收款地址；高危操作二次确认                                 |
+| 钓鱼签名             | 签名 UI 展示解码后的合约、函数、金额、收款地址；高危操作二次确认；TRON 交易以 `raw_data_hex` 反解预览并强制 `txCheck` |
 | 服务端误用私钥       | 架构上服务端不持有用户私钥；代码审查与密钥管理仅针对服务账户                                     |
 | 依赖供应链漏洞       | Next / Fastify / `@fastify/*` 升级；`pnpm.overrides` 锁定修复版本；`pnpm audit --prod` 0 漏洞    |
 
@@ -581,7 +588,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 - **Web 与插件桥接**：默认 **EIP-1193 与 postMessage 双轨并存**；若裁剪范围须在 §0 留痕
 - **EVM 目标链**：`CHAIN_ID`、测试网/主网及 **RPC 供应商**（或自建节点）
 - **自定义 RPC 链（P2-3，已定）**：仅允许用户在扩展侧栏显式添加（最多 20 个），内置链不可覆盖；新增 / 修改 RPC 时校验 `eth_chainId`；RPC URL 仅 HTTPS 或 `localhost` / `127.0.0.1` HTTP，禁止内嵌凭据 / fragment；配置只存扩展本机 `chrome.storage.local`。`wallet_switchEthereumChain` 可切到已配置自定义链；`wallet_addEthereumChain` 不自动落库未知链（DApp 的 `rpcUrls` 不作为信任来源，返回 4902）。自定义 RPC 可观察公开地址与广播交易，属用户信任决策，不能替代节点诚实性保证。
-- **Tron**：网络（主网/测试网）、API 供应商与 Key 策略；**插件 DApp 链库已定 `tronweb`**（注入面与 TronLink 互操作，实现分期）
+- **Tron（P2-4 Stage 1，已定）**：插件 DApp 链库固定 **`tronweb`**；注入面为 `window.tron`（TIP-1193）+ `window.tronLink` + 只签名 `window.tronWeb`，与 EVM 分轨。**Stage 1 仅主网**（`0x2b6653dc`），不提供测试网 / 网络切换；站点授权独立存 `chrome.storage.local['web3_wallet_tron_site_sessions_v1']`，审批挂起存 `chrome.storage.session['web3_wallet_pending_tron_v1']`。连接 / 消息 / 交易与四类 EVM 挂起五者互斥。消息支持 TIP-191 与旧式 `\x19TRON Signed Message:\n32`；交易只签本地校验通过的 9 种合约类型，审批预览以 `raw_data_hex` 反解为准。**TVM 不做解锁缓存**，每次审批都要求 vault 口令。网络 / API 供应商与 Key 策略（测试网、TronGrid 等）仍待后续联调拍板；`tron_signTypedData` 与 TronLink 其余旧式方法未做。
 - **BTC**：区块数据源已选 **Esplora**（默认 Blockstream 公共实例，`SERVER_BTC_API_URL` 可切换自建 / 其它实例）；是否提供**代广播**及合规边界仍待定
 - **Auth 会话**：P4-5 已完成 HttpOnly Cookie + CSRF + 单实例文件持久化；仍待决定 **Redis / DB 多实例共享**、Web CSP 与 cross-site Cookie 的最终部署拓扑（后续）。
 - **扩展解锁态（P2-2，已定）**：解密后的可签名账户只放 **background 内存**；按 `profileId:address` 隔离；空闲 TTL 默认 15 分钟，可配 1–120 分钟；成功签名 / 广播后重新计时；支持手动锁定全部；**切换 / 删除档案时全部清除**；不持久化到 `chrome.storage` / `chrome.storage.session`。MV3 Service Worker 被回收、浏览器重启或扩展重载后需重新输入口令；后续若要求跨 Service Worker 存活，需单独评估非导出密钥封装方案，不能直接落盘明文/口令。
@@ -600,15 +607,17 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 ### 插件
 
-[apps/extension](../../apps/extension/)：**background**；**隔离 + MAIN 双内容脚本**（EIP-1193 / 6963）；**bridge**、**vault**、**内置链 + 自定义 RPC 链切换**与 **只读余额 / 当前链 RPC 广播**。
+[apps/extension](../../apps/extension/)：**background**；**隔离 + 两个 MAIN 内容脚本**（EIP-1193 / EIP-6963 与 TIP-1193 / TronLink）；**bridge**、**vault**、**内置链 + 自定义 RPC 链切换**与 **只读余额 / 当前链 RPC 广播**。
 
 **EVM DApp**：[`personal_sign`](../../apps/extension/src/tabs/signPersonal.tsx) / **`eth_sign`**（同路径）、[**EIP-712** `eth_signTypedData*`](../../apps/extension/src/tabs/signTypedData.tsx)、[**`eth_sendTransaction` / `eth_signTransaction`**](../../apps/extension/src/tabs/signSendTransaction.tsx)、**`eth_sendRawTransaction`**（无口令，当前链 RPC 广播）、连接 [`siteConnect`](../../apps/extension/src/tabs/siteConnect.tsx)；全局 **`evmTxSubmitMode`**（[`walletUiState`](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts)）。
 
-工具栏 **popup**（默认）与侧栏共用钱包面板：**已连接网站** 搜索 / 分组 / CSV 导出与断开、**DApp 全局设置**（默认账户、**工具栏打开方式（弹窗 / 侧边栏）**、**网络与自定义 RPC**、交易提交方式、站点授权策略、**账户解锁 / 自动锁定**）；工具栏可在设置页切换为侧边栏模式（同步动态 action popup 与 `setPanelBehavior`），网页右键菜单「打开侧边栏」始终可用；**EVM 账户管理**（[evmAccounts](../../apps/extension/src/tabs/evmAccounts.tsx)，助记词 / 私钥导入）、**TVM(Tron) 账户管理**（[tvmAccounts](../../apps/extension/src/tabs/tvmAccounts.tsx)，生成 / 私钥导入；不接入签名）、**多链地址生成器**（[generateAccounts](../../apps/extension/src/tabs/generateAccounts.tsx)，EVM/TVM/BTC，CSV / JSON 导出，不落盘）、**首次安装 / 升级引导**（[welcome](../../apps/extension/src/tabs/welcome.tsx)，备份 / 签名 / 隐私 / 权限说明）。
+**TRON DApp（P2-4 Stage 1）**：[`inpageTron.ts`](../../apps/extension/src/contents/inpageTron.ts) 注入 `window.tron` / `window.tronLink` / `window.tronWeb`；[`tronBridge.ts`](../../apps/extension/src/extension/utils/bridge/tron/tronBridge.ts) 校验站点授权、owner 与交易一致性后挂起，[`resolvePendingTron.ts`](../../apps/extension/src/extension/utils/bridge/tron/resolvePendingTron.ts) 在 background 内解密并签名；[`tronApproval.tsx`](../../apps/extension/src/tabs/tronApproval.tsx) 支持连接、消息与交易审批。支持主网 `eth_chainId` / `eth_accounts` / `eth_requestAccounts` / `tron_requestAccounts` / `tron_signMessage` / `tron_signMessageV1` / `tron_signTransaction` / `tron_disconnect`；TRON 站点授权独立存储并在侧栏单独撤销。
+
+工具栏 **popup**（默认）与侧栏共用钱包面板：**已连接网站** 搜索 / 分组 / CSV 导出与断开、**DApp 全局设置**（默认账户、**工具栏打开方式（弹窗 / 侧边栏）**、**网络与自定义 RPC**、交易提交方式、站点授权策略、**账户解锁 / 自动锁定**）；工具栏可在设置页切换为侧边栏模式（同步动态 action popup 与 `setPanelBehavior`），网页右键菜单「打开侧边栏」始终可用；**EVM 账户管理**（[evmAccounts](../../apps/extension/src/tabs/evmAccounts.tsx)，助记词 / 私钥导入）、**TVM(Tron) 账户管理**（[tvmAccounts](../../apps/extension/src/tabs/tvmAccounts.tsx)，生成 / 私钥导入；签名由 [`tronApproval`](../../apps/extension/src/tabs/tronApproval.tsx) 承接）、**多链地址生成器**（[generateAccounts](../../apps/extension/src/tabs/generateAccounts.tsx)，EVM/TVM/BTC，CSV / JSON 导出，不落盘）、**首次安装 / 升级引导**（[welcome](../../apps/extension/src/tabs/welcome.tsx)，备份 / 签名 / 隐私 / 权限说明）。
 
 细节见 [extension.md](./extension.md)；**开发态 `extLog*` 索引**见 **§4.1「开发态可观测性」**。
 
-**未完成**：通用 DApp 全量验收；**Tron DApp** 选型 **`tronweb`**（见 §0.25 / §4.1），**尚未编码**；BTC 仅地址派生工具。**多钱包档案已完成 P2-1**（逻辑隔离、切换清空解锁、站点会话隔离；不含引导式建钱包 / 档案级独立口令 / `accountsChanged` 广播）。**自定义 RPC 链已完成 P2-3**（用户显式添加、`eth_chainId` 校验、DApp 不自动落库）。**会话级解锁已完成 P2-2**（background 内存、TTL + 手动锁定；Service Worker 休眠后失效）。**已连接站点搜索 / 分组 / 导出已完成 P2-6**（导出仅公开站点元数据）。**首次安装 / 升级引导与商店物料已完成 P4-3**（同版本去重；商店提交待公开链接与发布账号）。
+**未完成**：通用 DApp 全量验收；**Tron DApp 已完成 P2-4 Stage 1**（主网连接 / 消息 / 交易签名；不含测试网、`tron_signTypedData` 与 TVM 解锁缓存）；BTC 仅地址派生工具。**多钱包档案已完成 P2-1**（逻辑隔离、切换清空解锁、站点会话隔离；不含引导式建钱包 / 档案级独立口令 / `accountsChanged` 广播）。**自定义 RPC 链已完成 P2-3**（用户显式添加、`eth_chainId` 校验、DApp 不自动落库）。**会话级解锁已完成 P2-2**（background 内存、TTL + 手动锁定；Service Worker 休眠后失效）。**已连接站点搜索 / 分组 / 导出已完成 P2-6**（导出仅公开站点元数据；TRON 会话单独列出 / 撤销）。**首次安装 / 升级引导与商店物料已完成 P4-3**（同版本去重；商店提交待公开链接与发布账号）。
 
 ### Web / 服务端
 

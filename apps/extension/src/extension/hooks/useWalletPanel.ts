@@ -92,9 +92,12 @@ export function useWalletPanel() {
     authPolicySummary: auth.authPolicySummary,
     accountsSectionSummary: vault.accountsSectionSummary,
     siteSessions: vault.siteSessions,
+    tronSiteSessions: vault.tronSiteSessions,
     connectedSitesSummary: vault.connectedSitesSummary,
     handleRevokeSiteOrigin: connectedSites.handleRevokeSiteOrigin,
     handleRevokeAllSites: connectedSites.handleRevokeAllSites,
+    handleRevokeTronSiteOrigin: connectedSites.handleRevokeTronSiteOrigin,
+    handleRevokeAllTronSites: connectedSites.handleRevokeAllTronSites,
     evmTxSubmitMode: vault.evmTxSubmitMode,
     handleEvmTxSubmitModeChange
   };

@@ -28,6 +28,9 @@ export function WalletViewGlobalSettings({
   sessions,
   onRevokeOrigin,
   onRevokeAll,
+  tronSessions,
+  onRevokeTronOrigin,
+  onRevokeAllTron,
   authPolicy,
   onPolicyChange,
   authTimedMinutes,
@@ -71,6 +74,9 @@ export function WalletViewGlobalSettings({
           sessions={sessions}
           onRevokeOrigin={onRevokeOrigin}
           onRevokeAll={onRevokeAll}
+          tronSessions={tronSessions}
+          onRevokeTronOrigin={onRevokeTronOrigin}
+          onRevokeAllTron={onRevokeAllTron}
         />
       </FormModuleFrame>
       <FormModuleFrame resetSectionMargin>

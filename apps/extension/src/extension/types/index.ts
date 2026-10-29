@@ -23,6 +23,8 @@ export type * from './contentsPostMessage';
 
 export type * from './profile';
 
+export type * from './tronSite';
+
 export type * from './unlock';
 
 export type * from './walletUi';
