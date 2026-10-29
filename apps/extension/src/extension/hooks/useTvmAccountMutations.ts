@@ -17,7 +17,7 @@ type ShowStatus = (kind: PanelStatus['kind'], text: string) => void;
 export function useTvmAccountMutations(showStatus: ShowStatus, refreshVaultUi: () => Promise<void>) {
   return createAccountMutations(showStatus, refreshVaultUi, {
     confirmRemoveText: '确定删除此 TVM 账户？',
-    confirmClearAllText: '将删除所有本地 TVM 账户，是否继续？',
+    confirmClearAllText: '将删除当前档案的所有本地 TVM 账户，是否继续？',
     remove: removeTvmAccount,
     rename: renameTvmAccount,
     moveUp: moveTvmAccountUp,

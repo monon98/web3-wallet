@@ -14,6 +14,8 @@ export type WalletAccountStored = {
   ivB64: string;
   cipherB64: string;
   address: `0x${string}`;
+  /** 所属钱包档案；旧记录缺省时按默认档案 `default` 读取 */
+  profileId?: string;
 };
 
 export type AccountsBundleV1 = {
@@ -41,6 +43,8 @@ export type TvmAccountStored = {
   addressBase58: string;
   /** Hex 地址（`41...`，用于与 TronWeb API 对齐） */
   addressHex: string;
+  /** 所属钱包档案；旧记录缺省时按默认档案 `default` 读取 */
+  profileId?: string;
 };
 
 export type TvmAccountsBundleV1 = {

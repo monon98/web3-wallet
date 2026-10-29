@@ -78,6 +78,9 @@
 - **0.64** · 2026-10-28
   CI 工具链修正：`pnpm/action-setup@v4` 不再在 workflow 中重复指定 `version: 9`，统一读取根 `package.json` 的 `packageManager: pnpm@9.15.4`，修复 `Multiple versions of pnpm specified` / `ERR_PNPM_BAD_PM_VERSION`；[ci.yml](../../.github/workflows/ci.yml) 与 [extension-store-submit.yml](../../.github/workflows/extension-store-submit.yml) 同步。§10 与 [toolchain-and-repo.md](../runbook/toolchain-and-repo.md) 同步。
 
+- **0.65** · 2026-10-29
+  P2-1 多钱包档案（逻辑隔离）：新增 `chrome.storage.local['web3_wallet_profiles_v1']`（[profiles.ts](../../apps/extension/src/extension/utils/vault/profiles.ts)），EVM / TVM 账户记录增加可选 `profileId`，旧记录缺省归入稳定的默认档案（`default`）；账户列表、增删改、排序、清空与按地址解密均只作用于当前档案。[walletUiState.ts](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts) 的站点会话增加 `profileId`，UI 只读取当前档案并只修剪当前档案会话；解锁缓存 key 改为 `profileId:address`。切换 / 删除档案经 `RUNTIME_MSG_SWITCH_WALLET_PROFILE` / `RUNTIME_MSG_DELETE_WALLET_PROFILE` 在 Service Worker 执行，切换时调用 `lockAllUnlockedAccounts()`；删除活动档案时切到最近使用的其他档案并清理其账户与会话，且至少保留一个档案。侧栏「DApp 全局设置 → 钱包档案」提供切换、创建、重命名与输入名称确认删除。**未做**：DApp `accountsChanged` 广播、引导式助记词创建 / 恢复、档案级独立口令。§4.1、§9、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[security.md](./security.md)、[prd-extension.md](../product/prd-extension.md)、[PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) 同步。
+
 - **0.42** · 2026-04-23  
   扩展：DApp **bridge** 按功能分子目录（`siteConnect` / `personalSign` / `typedData` / `transaction`），入口仍 **`handleBridgeMessage.ts`** + **`constants.ts`**；桥接类型迁至 **`extension/types/bridge/`**（`~/types/bridge`）；[bridge/README.md](../../apps/extension/src/extension/utils/bridge/README.md)、[bridge/AGENTS.md](../../apps/extension/src/extension/utils/bridge/AGENTS.md)、[apps/extension/AGENTS.md](../../apps/extension/AGENTS.md) 同步
 - **0.41** · 2026-04-23  
@@ -290,7 +293,7 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 #### 存储
 
-`chrome.storage.local` 存加密 vault；支持**多钱包档案**（分 vault 或等价隔离）；可选密码派生密钥（PBKDF2/Argon2 等选型在实现阶段 ADR）。**解锁态仅存 background 进程内存**（不落盘），空闲 TTL 到期、手动锁定、Service Worker 休眠或浏览器重启即清除。
+`chrome.storage.local` 存加密 vault；支持**多钱包档案**（P2-1：`web3_wallet_profiles_v1` 存档案索引与 `activeProfileId`，账户 / 站点会话按 `profileId` 逻辑隔离，不做独立 vault）。可选密码派生密钥（PBKDF2/Argon2 等选型在实现阶段 ADR）。**解锁态仅存 background 进程内存**（不落盘），空闲 TTL 到期、手动锁定、**切换档案**、Service Worker 休眠或浏览器重启即清除。
 
 #### 密码学与链
 
@@ -310,7 +313,7 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 **bridge**：[handleBridgeMessage.ts](../../apps/extension/src/extension/utils/bridge/handleBridgeMessage.ts)。
 
-**vault**：[utils/vault/](../../apps/extension/src/extension/utils/vault/)（加密账户包与 [signing.ts](../../apps/extension/src/extension/utils/vault/signing.ts)；会话级解锁 [unlockSession.ts](../../apps/extension/src/extension/utils/vault/unlockSession.ts) / TTL 设置 [unlockSettings.ts](../../apps/extension/src/extension/utils/vault/unlockSettings.ts)）。
+**vault**：[utils/vault/](../../apps/extension/src/extension/utils/vault/)（加密账户包与 [signing.ts](../../apps/extension/src/extension/utils/vault/signing.ts)；**多钱包档案**索引 [profiles.ts](../../apps/extension/src/extension/utils/vault/profiles.ts) 与切换 / 删除编排 [profileLifecycle.ts](../../apps/extension/src/extension/utils/vault/profileLifecycle.ts)；会话级解锁 [unlockSession.ts](../../apps/extension/src/extension/utils/vault/unlockSession.ts) / TTL 设置 [unlockSettings.ts](../../apps/extension/src/extension/utils/vault/unlockSettings.ts)）。
 
 **web3**：[extension/web3/](../../apps/extension/src/extension/web3/)（HD 与 EVM/TVM/BTC 批量地址派生）。
 
@@ -332,7 +335,7 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 **挂起互斥**：连接、`personal_sign`/`eth_sign`、EIP-712、`eth_sendTransaction`/`eth_signTransaction` **四者不得同时挂起**（见 [bridge/constants](../../apps/extension/src/extension/utils/bridge/constants.ts)）。
 
-**仍未实现或受限**：**多钱包档案**；**Tron DApp**（`tronweb` + TronLink 风格注入）仅技术方案已定，**代码未接**；**BTC** 仅地址派生工具（钱包 / 签名未实现）。**自定义 RPC 链**已实现（P2-3），但仅限用户显式添加，DApp 不能自动新增。**会话解锁**已实现（P2-2），但只存在于 background 内存，MV3 Service Worker 被回收或浏览器重启后即失效，不是跨会话持久解锁。**已连接站点搜索 / 分组 / 导出**已实现（P2-6），导出仅限公开站点元数据。**首次安装 / 升级引导与商店物料**已完成 P4-3（仓库侧；实际提交待公开链接与商店账号）。明细表见 [extension.md](./extension.md)「EIP-1193 当前能力」。
+**仍未实现或受限**：**Tron DApp**（`tronweb` + TronLink 风格注入）仅技术方案已定，**代码未接**；**BTC** 仅地址派生工具（钱包 / 签名未实现）。**多钱包档案**已完成 P2-1 的逻辑隔离与侧栏管理，但**不含**引导式助记词创建 / 恢复、档案级独立口令与 DApp `accountsChanged` 广播。**自定义 RPC 链**已实现（P2-3），但仅限用户显式添加，DApp 不能自动新增。**会话解锁**已实现（P2-2），但只存在于 background 内存，切换档案、MV3 Service Worker 被回收或浏览器重启后即失效，不是跨会话持久解锁。**已连接站点搜索 / 分组 / 导出**已实现（P2-6），导出仅限公开站点元数据。**首次安装 / 升级引导与商店物料**已完成 P4-3（仓库侧；实际提交待公开链接与商店账号）。明细表见 [extension.md](./extension.md)「EIP-1193 当前能力」。
 
 #### 开发态可观测性（扩展日志索引）
 
@@ -581,7 +584,8 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 - **Tron**：网络（主网/测试网）、API 供应商与 Key 策略；**插件 DApp 链库已定 `tronweb`**（注入面与 TronLink 互操作，实现分期）
 - **BTC**：区块数据源已选 **Esplora**（默认 Blockstream 公共实例，`SERVER_BTC_API_URL` 可切换自建 / 其它实例）；是否提供**代广播**及合规边界仍待定
 - **Auth 会话**：P4-5 已完成 HttpOnly Cookie + CSRF + 单实例文件持久化；仍待决定 **Redis / DB 多实例共享**、Web CSP 与 cross-site Cookie 的最终部署拓扑（后续）。
-- **扩展解锁态（P2-2，已定）**：解密后的可签名账户只放 **background 内存**；按地址隔离；空闲 TTL 默认 15 分钟，可配 1–120 分钟；成功签名 / 广播后重新计时；支持手动锁定全部；不持久化到 `chrome.storage` / `chrome.storage.session`。MV3 Service Worker 被回收、浏览器重启或扩展重载后需重新输入口令；后续若要求跨 Service Worker 存活，需单独评估非导出密钥封装方案，不能直接落盘明文/口令。
+- **扩展解锁态（P2-2，已定）**：解密后的可签名账户只放 **background 内存**；按 `profileId:address` 隔离；空闲 TTL 默认 15 分钟，可配 1–120 分钟；成功签名 / 广播后重新计时；支持手动锁定全部；**切换 / 删除档案时全部清除**；不持久化到 `chrome.storage` / `chrome.storage.session`。MV3 Service Worker 被回收、浏览器重启或扩展重载后需重新输入口令；后续若要求跨 Service Worker 存活，需单独评估非导出密钥封装方案，不能直接落盘明文/口令。
+- **多钱包档案（P2-1，已定）**：逻辑隔离，不做独立 vault / seed 表。`web3_wallet_profiles_v1` 保存档案元数据与 `activeProfileId`（默认档案 ID 固定为 `default`，旧数据缺省归入）；EVM / TVM 账户与站点会话记录增加可选 `profileId`。档案名 1–32 字符且不区分大小写唯一，最多 10 个档案、每档案最多 50 个账户。切换只改活动档案并清空 background 解锁缓存；其他档案的站点会话保留但不可见，`eth_accounts` 只返回当前档案。删除档案同时删除其账户与会话；活动档案删除后切到最近使用的其他档案，且至少保留一个档案。P2-1 不提供引导式助记词创建 / 恢复、档案级独立口令或 `accountsChanged` 广播。
 - **已连接站点搜索 / 分组 / 导出（P2-6，已定）**：视图数据仅来自 `siteAuthSessions`；搜索匹配 origin / 公开地址；分组支持暴露地址与授权范围。CSV 导出只包含 origin、公开 EVM 地址、授权范围、标签页 ID 与过期时间，不包含私钥、助记词、口令、RPC URL 等配置，并对公式起始字符做转义。
 - **首次安装 / 升级引导（P4-3，已定）**：`runtime.onInstalled` 的 `install` / `update` 打开 `tabs/welcome.html`；同版本只自动打开一次，状态键 `web3_wallet_onboarding_launch_v1` 只存最近版本号，不接触账户或密钥。安装前台打开、升级后台打开，侧栏「安全与使用指南」常驻。商店隐私政策与支持链接必须在上架前替换为公开 HTTPS URL。
 - **运维指标（P4-4，已定）**：`SERVER_METRICS_TOKEN` 非空时开放 `GET /metrics`（Prometheus text，Bearer 鉴权；未配置 404）；只采集 HTTP 路由模板 / 方法 / 状态码、本地限流拒绝，以及 RPC / Etherscan / TronGrid / Esplora 的成功 / 失败 / 上游限流 / 最近成败时间戳 / Etherscan 冷却，不采集地址、URL、API Key 或请求体。指标为进程内存、单实例；多实例按 Prometheus `instance` 聚合，共享限流 / 缓存 / 会话仍需 Redis / DB。
@@ -604,7 +608,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 细节见 [extension.md](./extension.md)；**开发态 `extLog*` 索引**见 **§4.1「开发态可观测性」**。
 
-**未完成**：多钱包档案、通用 DApp 全量验收；**Tron DApp** 选型 **`tronweb`**（见 §0.25 / §4.1），**尚未编码**；BTC 仅地址派生工具。**自定义 RPC 链已完成 P2-3**（用户显式添加、`eth_chainId` 校验、DApp 不自动落库）。**会话级解锁已完成 P2-2**（background 内存、TTL + 手动锁定；Service Worker 休眠后失效）。**已连接站点搜索 / 分组 / 导出已完成 P2-6**（导出仅公开站点元数据）。**首次安装 / 升级引导与商店物料已完成 P4-3**（同版本去重；商店提交待公开链接与发布账号）。
+**未完成**：通用 DApp 全量验收；**Tron DApp** 选型 **`tronweb`**（见 §0.25 / §4.1），**尚未编码**；BTC 仅地址派生工具。**多钱包档案已完成 P2-1**（逻辑隔离、切换清空解锁、站点会话隔离；不含引导式建钱包 / 档案级独立口令 / `accountsChanged` 广播）。**自定义 RPC 链已完成 P2-3**（用户显式添加、`eth_chainId` 校验、DApp 不自动落库）。**会话级解锁已完成 P2-2**（background 内存、TTL + 手动锁定；Service Worker 休眠后失效）。**已连接站点搜索 / 分组 / 导出已完成 P2-6**（导出仅公开站点元数据）。**首次安装 / 升级引导与商店物料已完成 P4-3**（同版本去重；商店提交待公开链接与发布账号）。
 
 ### Web / 服务端
 

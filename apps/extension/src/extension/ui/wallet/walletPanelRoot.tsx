@@ -56,6 +56,12 @@ export function WalletPanelComposed() {
 
       {view === 'settings' ? (
         <WalletViewGlobalSettings
+          profiles={w.profiles}
+          activeProfileId={w.activeProfileId}
+          onSwitch={w.handleSwitchProfile}
+          onCreate={w.handleCreateProfile}
+          onRename={w.handleRenameProfile}
+          onDelete={w.handleDeleteProfile}
           evmDefaultAccount={w.accounts[0] ?? null}
           tvmDefaultAccount={w.tvmAccounts[0] ?? null}
           evmTxSubmitMode={w.evmTxSubmitMode}

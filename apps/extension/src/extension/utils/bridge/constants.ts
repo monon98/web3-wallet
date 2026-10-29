@@ -38,5 +38,9 @@ export const RUNTIME_MSG_REJECT_SEND_TRANSACTION = 'web3-wallet-reject-send-tran
 export const RUNTIME_MSG_GET_UNLOCK_STATUS = 'web3-wallet-get-unlock-status' as const;
 export const RUNTIME_MSG_LOCK_UNLOCKED_ACCOUNTS = 'web3-wallet-lock-unlocked-accounts' as const;
 
+/** 侧栏 → background：切换 / 删除多钱包档案（切换与删除均清空解锁缓存，P2-1） */
+export const RUNTIME_MSG_SWITCH_WALLET_PROFILE = 'web3-wallet-switch-wallet-profile' as const;
+export const RUNTIME_MSG_DELETE_WALLET_PROFILE = 'web3-wallet-delete-wallet-profile' as const;
+
 /** 隔离脚本 → inpage：`kind` 与 `ContentBridgePending` 一致，inpage 据此延长 RPC 超时 */
 export const BRIDGE_POSTMESSAGE_KIND_PENDING = 'bridge-pending' as const;

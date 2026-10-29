@@ -1,8 +1,13 @@
 import { useCallback, useState } from 'react';
 
+import { WALLET_PROFILE_ACCOUNT_MAX } from '~/constants';
 import type { WalletImportFlowMode, WalletImportMode } from '~/types';
 import { extLogDebug } from '~lib/extensionLog';
-import { addWalletAccountFromMnemonic, addWalletAccountFromPrivateKey } from '~lib/vault/record';
+import {
+  addWalletAccountFromMnemonic,
+  addWalletAccountFromPrivateKey,
+  listWalletAccountSummaries
+} from '~lib/vault/record';
 import { validateMnemonic } from '~web3';
 import {
   coerceEvmHdPath,
@@ -16,6 +21,16 @@ import { generateEvmAddressBatchFromMnemonic } from '~web3/evm/addressGenerator'
 import type { PanelStatus } from './usePanelStatus';
 
 type ShowStatus = (kind: PanelStatus['kind'], text: string) => void;
+
+/** 批量导入前检查当前档案剩余容量，避免导入到一半才触发上限。 */
+async function ensureProfileAccountCapacity(showStatus: ShowStatus, addCount: number): Promise<boolean> {
+  const existing = (await listWalletAccountSummaries()).length;
+  if (existing + addCount <= WALLET_PROFILE_ACCOUNT_MAX) {
+    return true;
+  }
+  showStatus('err', `当前档案最多保留 ${WALLET_PROFILE_ACCOUNT_MAX} 个 EVM 账户，请减少导入数量或先删除部分账户`);
+  return false;
+}
 
 /**
  * **导入表单** 受控状态与提交（助记词 / 私钥），依赖外部 `refreshVaultUi` 刷新列表。
@@ -72,6 +87,9 @@ export function useWalletImportForm(showStatus: ShowStatus, refreshVaultUi: () =
           showStatus('err', batch.error);
           return;
         }
+        if (!(await ensureProfileAccountCapacity(showStatus, batch.rows.length))) {
+          return;
+        }
 
         for (let i = 0; i < batch.rows.length; i += 1) {
           const { path, address } = batch.rows[i];
@@ -105,6 +123,9 @@ export function useWalletImportForm(showStatus: ShowStatus, refreshVaultUi: () =
           return;
         }
         const address = deriveEvmAddressFromMnemonic(phrase, path);
+        if (!(await ensureProfileAccountCapacity(showStatus, 1))) {
+          return;
+        }
         await addWalletAccountFromMnemonic(phrase, password, address, path, accountLabel.trim() || undefined);
         setSingleMnemonicInput('');
         setPassword('');
@@ -119,6 +140,9 @@ export function useWalletImportForm(showStatus: ShowStatus, refreshVaultUi: () =
           return;
         }
         const address = deriveEvmAddressFromPrivateKey(pk);
+        if (!(await ensureProfileAccountCapacity(showStatus, 1))) {
+          return;
+        }
         await addWalletAccountFromPrivateKey(pk, password, address, accountLabel.trim() || undefined);
         setPrivateKeyInput('');
         setPassword('');

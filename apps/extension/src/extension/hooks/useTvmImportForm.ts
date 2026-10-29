@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 
+import { WALLET_PROFILE_ACCOUNT_MAX } from '~/constants';
 import { extLogDebug } from '~lib/extensionLog';
-import { addTvmAccountFromPrivateKey, generateAndAddTvmAccount } from '~lib/vault/tvmRecord';
+import { addTvmAccountFromPrivateKey, generateAndAddTvmAccount, listTvmAccountSummaries } from '~lib/vault/tvmRecord';
 
 import type { PanelStatus } from './usePanelStatus';
 
@@ -37,6 +38,10 @@ export function useTvmImportForm(showStatus: ShowStatus, refreshVaultUi: () => P
       showStatus('err', '请输入私钥');
       return;
     }
+    if ((await listTvmAccountSummaries()).length >= WALLET_PROFILE_ACCOUNT_MAX) {
+      showStatus('err', `当前档案最多保留 ${WALLET_PROFILE_ACCOUNT_MAX} 个 TVM 账户，请先删除部分账户`);
+      return;
+    }
     try {
       await addTvmAccountFromPrivateKey(pk, password, accountLabel.trim() || undefined);
       setPrivateKeyInput('');
@@ -53,6 +58,10 @@ export function useTvmImportForm(showStatus: ShowStatus, refreshVaultUi: () => P
 
   const handleGenerate = useCallback(async () => {
     if (!validatePassword()) {
+      return;
+    }
+    if ((await listTvmAccountSummaries()).length >= WALLET_PROFILE_ACCOUNT_MAX) {
+      showStatus('err', `当前档案最多保留 ${WALLET_PROFILE_ACCOUNT_MAX} 个 TVM 账户，请先删除部分账户`);
       return;
     }
     try {

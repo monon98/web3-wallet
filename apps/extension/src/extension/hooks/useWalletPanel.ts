@@ -7,6 +7,7 @@ import { useSiteAuthSettings } from './useSiteAuthSettings';
 import { useWalletAccountMutations } from './useWalletAccountMutations';
 import { useWalletConnectedSitesActions } from './useWalletConnectedSitesActions';
 import { useWalletImportForm } from './useWalletImportForm';
+import { useWalletProfilesActions } from './useWalletProfilesActions';
 import { useWalletVaultSync } from './useWalletVaultSync';
 
 /**
@@ -25,6 +26,7 @@ export function useWalletPanel() {
   const importForm = useWalletImportForm(showStatus, vault.refreshVaultUi);
   const accountMutations = useWalletAccountMutations(showStatus, vault.refreshVaultUi);
   const connectedSites = useWalletConnectedSitesActions(showStatus, vault.refreshVaultUi);
+  const profiles = useWalletProfilesActions(showStatus, vault.refreshVaultUi, vault.activeProfileId);
 
   const handleEvmTxSubmitModeChange = async (mode: EvmTxSubmitMode) => {
     await setWalletEvmTxSubmitMode(mode);
@@ -63,6 +65,12 @@ export function useWalletPanel() {
     setPassword2: importForm.setPassword2,
     accounts: vault.accounts,
     tvmAccounts: vault.tvmAccounts,
+    profiles: vault.profiles,
+    activeProfileId: vault.activeProfileId,
+    handleSwitchProfile: profiles.handleSwitchProfile,
+    handleCreateProfile: profiles.handleCreateProfile,
+    handleRenameProfile: profiles.handleRenameProfile,
+    handleDeleteProfile: profiles.handleDeleteProfile,
     pendingSite: pending.pendingSite,
     selectedApprovalAddress: pending.selectedApprovalAddress,
     setSelectedApprovalAddress: pending.setSelectedApprovalAddress,

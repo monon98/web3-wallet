@@ -29,12 +29,12 @@ export function useWalletConnectedSitesActions(showStatus: ShowStatus, refreshVa
   );
 
   const handleRevokeAllSites = useCallback(async () => {
-    if (!confirm('将断开所有已连接网站（不影响本地账户），是否继续？')) {
+    if (!confirm('将断开当前档案的所有已连接网站（不影响账户），是否继续？')) {
       return;
     }
     try {
       await revokeAllSiteAuthSessions();
-      showStatus('ok', '已断开全部网站');
+      showStatus('ok', '已断开当前档案的全部网站');
       extLogDebug('panel_action', { action: 'revoke_all_site_sessions' });
       await refreshVaultUi();
     } catch {

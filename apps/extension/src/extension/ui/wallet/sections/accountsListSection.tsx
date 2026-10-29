@@ -2,7 +2,7 @@ import { AccountsListBase } from '~/components/common/wallet/accountsListBase';
 import type { AccountsListSectionProps, WalletAccountSummary } from '~/types';
 
 const ACCOUNTS_ORDER_HINT =
-  '列表顺序决定侧栏首页默认 EVM 地址与待批准连接时的默认选中项；「上移」可将常用账户设为默认。';
+  '列表顺序决定当前档案的侧栏首页默认 EVM 地址与待批准连接时的默认选中项；「上移」可将常用账户设为默认。';
 
 function shortHex(addr: string, head: number = 8, tail: number = 6) {
   const s = addr.trim();

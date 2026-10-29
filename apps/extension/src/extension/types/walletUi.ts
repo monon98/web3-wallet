@@ -18,6 +18,8 @@ export type SiteAuthSession = {
   tabId: number | null;
   expiresAt: number | null;
   address: `0x${string}`;
+  /** 所属钱包档案；旧记录缺省时按默认档案 `default` 读取 */
+  profileId?: string;
 };
 
 /** 已连接站点列表的分组方式：不分组 | 按暴露地址 | 按授权范围 */

@@ -94,6 +94,14 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 - **DApp 边界**：`wallet_switchEthereumChain` 只能切到已配置的内置 / 自定义链；`wallet_addEthereumChain` 不自动落库，未知链返回 **4902**。这样恶意页面不能把用户静默切到未确认的 RPC。
 - **信任边界**：`eth_chainId` 校验只能发现配置不一致，不能证明节点诚实；自定义 RPC 仍可看到公开地址、查询与已签名交易广播，属用户显式信任决策。
 
+### 多钱包档案（P2-1）
+
+- **存储**：[`profiles.ts`](../../apps/extension/src/extension/utils/vault/profiles.ts) 使用 `chrome.storage.local['web3_wallet_profiles_v1']` 保存档案元数据与 `activeProfileId`；默认档案 ID 固定为 `default`，旧数据缺少 `profileId` 时归入该档案。档案记录不含任何密钥材料。
+- **隔离方式**：EVM / TVM 账户记录与 `siteAuthSessions` 增加可选 `profileId`；账户列表、增删改、排序、清空、按地址解密、站点会话读取与撤销都只作用于当前档案，其它档案的数据保留但不可见。
+- **切换 / 删除**：侧栏「DApp 全局设置 → 钱包档案」发送 `RUNTIME_MSG_SWITCH_WALLET_PROFILE` / `RUNTIME_MSG_DELETE_WALLET_PROFILE`，由 Service Worker 调用 [`profileLifecycle.ts`](../../apps/extension/src/extension/utils/vault/profileLifecycle.ts) 执行；切换与删除都会调用 `lockAllUnlockedAccounts()`。删除会先清理该档案的 EVM / TVM 账户与站点会话，再删除元数据；**至少保留一个档案**。
+- **上限**：最多 **10** 个档案，档案名 **1–32** 字符且不区分大小写唯一，每档案最多 **50** 个 EVM / TVM 账户（[`walletLimits.ts`](../../apps/extension/src/extension/constants/walletLimits.ts)）。
+- **当前边界**：P2-1 只创建空档案，账户继续由现有 EVM / TVM 管理页导入；不提供引导式助记词创建 / 恢复、档案级独立口令或 DApp `accountsChanged` 广播。切换后 DApp 需重新调用 `eth_accounts` 或刷新页面。
+
 ### 已连接站点管理（P2-6）
 
 - **入口**：侧栏「DApp 全局设置 → 已连接网站」（[`connectedSitesSection.tsx`](../../apps/extension/src/extension/ui/wallet/sections/connectedSitesSection.tsx)），沿用 [`walletUiState`](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts) 的 `siteAuthSessions`，支持单站 / 全部断开。
@@ -122,10 +130,10 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 
 ### 账户解锁与自动锁定（P2-2）
 
-- **缓存位置**：[`unlockSession.ts`](../../apps/extension/src/extension/utils/vault/unlockSession.ts) 仅在 **background 内存**保存解密后的 viem 账户，按签名地址隔离；不写 `chrome.storage` / `chrome.storage.session`，不暴露给 content script、网页或侧栏。
+- **缓存位置**：[`unlockSession.ts`](../../apps/extension/src/extension/utils/vault/unlockSession.ts) 仅在 **background 内存**保存解密后的 viem 账户，按 `profileId:address` 隔离；不写 `chrome.storage` / `chrome.storage.session`，不暴露给 content script、网页或侧栏。
 - **TTL**：默认空闲 **15 分钟**，侧栏「DApp 全局设置 → 账户解锁」可调整为 **1–120 分钟**（[`unlockSettings.ts`](../../apps/extension/src/extension/utils/vault/unlockSettings.ts)）。成功签名 / 广播后重新计时；读取状态不会延长 TTL。
 - **手动锁定**：侧栏「立即锁定全部」发送 `RUNTIME_MSG_LOCK_UNLOCKED_ACCOUNTS`，清空全部内存缓存。
-- **重新验证**：TTL 过期、手动锁定、账户已从 vault 删除、Service Worker 休眠 / 浏览器重启后，`personal_sign` / `eth_sign`、EIP-712、交易签名都会要求重新输入口令。
+- **重新验证**：TTL 过期、手动锁定、**切换 / 删除档案**、账户已从 vault 删除、Service Worker 休眠 / 浏览器重启后，`personal_sign` / `eth_sign`、EIP-712、交易签名都会要求重新输入口令。
 - **审批 UI**：[`useSignerUnlockStatus`](../../apps/extension/src/extension/hooks/useSignerUnlockStatus.ts) 每 10 秒读取当前地址状态；解锁时隐藏口令输入，锁定或提交返回 `unlock_required` 时恢复输入。
 - **边界**：这是**进程内会话解锁**，不是跨浏览器会话的持久解锁；MV3 Service Worker 生命周期会缩短其实际存活时间。
 
@@ -141,7 +149,7 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 - **安装 / 升级引导**：[`welcome.tsx`](../../apps/extension/src/tabs/welcome.tsx) + [`onboarding.ts`](../../apps/extension/src/extension/utils/extension/onboarding.ts)；商店 / 隐私物料见 [extension-store-listing.md](../product/extension-store-listing.md)、[extension-privacy-policy.md](../product/extension-privacy-policy.md)
 - **桥接处理**：[ `handleBridgeMessage.ts` ](../../apps/extension/src/extension/utils/bridge/handleBridgeMessage.ts)；子模块与维护优先级见 [bridge/README.md](../../apps/extension/src/extension/utils/bridge/README.md)
 - **待连接弹窗**：[`openSiteConnectPopup.ts`](../../apps/extension/src/extension/utils/bridge/siteConnect/openSiteConnectPopup.ts)、[`pendingSiteConnect.ts`](../../apps/extension/src/extension/utils/bridge/siteConnect/pendingSiteConnect.ts)、[`resolvePendingSiteConnect.ts`](../../apps/extension/src/extension/utils/bridge/siteConnect/resolvePendingSiteConnect.ts)
-- **侧栏站点会话**：[`connectedSitesSection.tsx`](../../apps/extension/src/extension/ui/wallet/sections/connectedSitesSection.tsx) + [`connectedSitesView.ts`](../../apps/extension/src/extension/utils/walletUi/connectedSitesView.ts) + [`walletUiState`](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts)（`siteAuthSessions`、`WALLET_UI_STATE_STORAGE_KEY`；搜索 / 分组 / CSV 导出；无内置演示地址，须导入本地账户后方可连接 DApp）
+- **侧栏站点会话**：[`connectedSitesSection.tsx`](../../apps/extension/src/extension/ui/wallet/sections/connectedSitesSection.tsx) + [`connectedSitesView.ts`](../../apps/extension/src/extension/utils/walletUi/connectedSitesView.ts) + [`walletUiState`](../../apps/extension/src/extension/utils/walletUi/walletUiState.ts)（`siteAuthSessions`、`WALLET_UI_STATE_STORAGE_KEY`；只展示当前档案的会话；搜索 / 分组 / CSV 导出；无内置演示地址，须导入本地账户后方可连接 DApp）
 - **待签名弹窗**：[`openPersonalSignPopup.ts`](../../apps/extension/src/extension/utils/bridge/personalSign/openPersonalSignPopup.ts)、[`pendingPersonalSign.ts`](../../apps/extension/src/extension/utils/bridge/personalSign/pendingPersonalSign.ts)、[`resolvePendingPersonalSign.ts`](../../apps/extension/src/extension/utils/bridge/personalSign/resolvePendingPersonalSign.ts)
 - **EIP-712 弹窗**：[`openTypedDataSignPopup.ts`](../../apps/extension/src/extension/utils/bridge/typedData/openTypedDataSignPopup.ts)、[`pendingTypedDataSign.ts`](../../apps/extension/src/extension/utils/bridge/typedData/pendingTypedDataSign.ts)、[`resolvePendingTypedDataSign.ts`](../../apps/extension/src/extension/utils/bridge/typedData/resolvePendingTypedDataSign.ts)
 - **交易弹窗**（`eth_sendTransaction` / `eth_signTransaction`）：[`openSendTransactionPopup.ts`](../../apps/extension/src/extension/utils/bridge/transaction/openSendTransactionPopup.ts)（`openSendTransactionApprovalPopup`）、[`pendingSendTransaction.ts`](../../apps/extension/src/extension/utils/bridge/transaction/pendingSendTransaction.ts)、[`resolvePendingSendTransaction.ts`](../../apps/extension/src/extension/utils/bridge/transaction/resolvePendingSendTransaction.ts)、[`signSendTransaction` 页](../../apps/extension/src/tabs/signSendTransaction.tsx)

@@ -21,6 +21,8 @@ export type * from './customEvmChain';
 
 export type * from './contentsPostMessage';
 
+export type * from './profile';
+
 export type * from './unlock';
 
 export type * from './walletUi';

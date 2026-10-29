@@ -20,7 +20,7 @@ type ShowStatus = (kind: PanelStatus['kind'], text: string) => void;
 export function useWalletAccountMutations(showStatus: ShowStatus, refreshVaultUi: () => Promise<void>) {
   return createAccountMutations(showStatus, refreshVaultUi, {
     confirmRemoveText: '确定删除此账户？',
-    confirmClearAllText: '将删除所有本地账户并清除站点授权，是否继续？',
+    confirmClearAllText: '将删除当前档案的所有本地账户并清除其站点授权，是否继续？',
     remove: removeWalletAccount,
     rename: renameWalletAccount,
     moveUp: moveWalletAccountUp,

@@ -5,12 +5,14 @@ import {
   RUNTIME_MSG_APPROVE_SEND_TRANSACTION,
   RUNTIME_MSG_APPROVE_SITE_CONNECT,
   RUNTIME_MSG_APPROVE_TYPED_DATA_SIGN,
+  RUNTIME_MSG_DELETE_WALLET_PROFILE,
   RUNTIME_MSG_GET_UNLOCK_STATUS,
   RUNTIME_MSG_LOCK_UNLOCKED_ACCOUNTS,
   RUNTIME_MSG_REJECT_PERSONAL_SIGN,
   RUNTIME_MSG_REJECT_SEND_TRANSACTION,
   RUNTIME_MSG_REJECT_SITE_CONNECT,
   RUNTIME_MSG_REJECT_TYPED_DATA_SIGN,
+  RUNTIME_MSG_SWITCH_WALLET_PROFILE,
   WEB3_WALLET_BRIDGE_RUNTIME_CHANNEL
 } from '~lib/bridge/constants';
 import { handleBridgeRequest } from '~lib/bridge/handleBridgeMessage';
@@ -32,6 +34,7 @@ import {
 } from '~lib/bridge/typedData/resolvePendingTypedDataSign';
 import { maybeOpenOnboardingTab } from '~lib/extension/onboarding';
 import { extLogDebug, extLogInfo, extLogWarn } from '~lib/extensionLog';
+import { deleteWalletProfile, switchActiveWalletProfile } from '~lib/vault/profileLifecycle';
 import { getUnlockStatus, getUnlockSummary, lockAllUnlockedAccounts } from '~lib/vault/unlockSession';
 import {
   applyWalletInterfaceMode,
@@ -230,6 +233,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       extLogInfo('unlock_session', { action: 'lock_all', removedCount });
       sendResponse({ ok: true });
       return false;
+    }
+    // --- 多钱包档案（P2-1）：切换 / 删除必须在 Service Worker 执行以清空内存解锁态 ---
+    if (t === RUNTIME_MSG_SWITCH_WALLET_PROFILE) {
+      const raw = message as { profileId?: unknown };
+      const profileId = typeof raw.profileId === 'string' ? raw.profileId : '';
+      void switchActiveWalletProfile(profileId).then((result) => {
+        if (result.ok === false) {
+          sendResponse({ ok: false, reason: result.reason });
+          return;
+        }
+        sendResponse({ ok: true, activeProfileId: result.profile.id });
+      });
+      return true;
+    }
+    if (t === RUNTIME_MSG_DELETE_WALLET_PROFILE) {
+      const raw = message as { profileId?: unknown };
+      const profileId = typeof raw.profileId === 'string' ? raw.profileId : '';
+      void deleteWalletProfile(profileId).then((result) => {
+        if (result.ok === false) {
+          sendResponse({ ok: false, reason: result.reason });
+          return;
+        }
+        sendResponse({ ok: true, activeProfileId: result.nextActiveProfileId });
+      });
+      return true;
     }
   }
 

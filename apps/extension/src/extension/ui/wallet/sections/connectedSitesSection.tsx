@@ -138,7 +138,7 @@ export function ConnectedSitesSection({
       ) : null}
 
       {sessions.length === 0 ? (
-        <p className='text-[11px] opacity-70'>暂无已连接网站。</p>
+        <p className='text-[11px] opacity-70'>当前档案暂无已连接网站。</p>
       ) : visibleSessions.length === 0 ? (
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-[11px] opacity-70'>没有匹配的站点。</p>
@@ -188,7 +188,7 @@ export function ConnectedSitesSection({
   }
 
   return (
-    <PanelSection title={`已连接网站（${sessions.length}）`} tone='muted'>
+    <PanelSection title={`已连接网站（${sessions.length}）`} description='仅显示当前钱包档案的站点授权。' tone='muted'>
       {list}
     </PanelSection>
   );

@@ -1,7 +1,18 @@
 import type { PendingSiteConnect } from './bridge';
+import type { WalletProfile } from './profile';
 import type { TvmAccountSummary, WalletAccountSummary } from './vault';
 import type { WalletConnectChoice, WalletImportFlowMode, WalletImportMode, WalletPanelView } from './walletPanel';
 import type { EvmTxSubmitMode, SiteAuthPolicy, SiteAuthSession } from './walletUi';
+
+/** `sections/walletProfilesSection`：多钱包档案列表与创建 / 切换 / 重命名 / 删除 */
+export type WalletProfilesSectionProps = {
+  profiles: readonly WalletProfile[];
+  activeProfileId: string;
+  onSwitch: (id: string) => void | Promise<void>;
+  onCreate: (name: string) => void | Promise<void>;
+  onRename: (id: string, name: string) => void | Promise<void>;
+  onDelete: (id: string, name: string) => void | Promise<void>;
+};
 
 /** `sections/evmTxSubmitModeSection`：与站点策略区一致的 `panel` | `plain` */
 export type EvmTxSubmitModeSectionProps = {
@@ -116,8 +127,9 @@ export type ConnectedSitesSectionProps = {
   onRevokeAll: () => void;
 };
 
-/** 单页聚合：默认 EVM/TVM 账户、全局交易提交方式、已连接网站、站点授权策略 */
-export type WalletViewGlobalSettingsProps = DefaultChainAccountsSectionProps &
+/** 单页聚合：钱包档案、默认 EVM/TVM 账户、全局交易提交方式、已连接网站、站点授权策略 */
+export type WalletViewGlobalSettingsProps = WalletProfilesSectionProps &
+  DefaultChainAccountsSectionProps &
   EvmTxSubmitModeSectionProps &
   Omit<ConnectedSitesSectionProps, 'variant'> &
   Omit<SiteAuthPolicySectionProps, 'variant'>;

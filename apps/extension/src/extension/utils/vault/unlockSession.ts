@@ -1,6 +1,7 @@
 import type { UnlockStatus, UnlockSummary } from '~/types';
 import { getAddress } from '~web3/evm/viem';
 
+import { getActiveProfileId } from './profiles';
 import { getWalletAccountStoredByAddress } from './record';
 import { unlockLocalAccountForAddress, type UnlockableLocalAccount } from './signing';
 import { loadUnlockTtlMinutes } from './unlockSettings';
@@ -12,10 +13,15 @@ import { loadUnlockTtlMinutes } from './unlockSettings';
  * `resolvePendingSendTransaction` → 本模块；侧栏与审批弹窗只通过 runtime 消息读取状态。
  * 安全边界：缓存的是 viem 可签名账户，**不落盘**、不进入 content script / 网页；
  * Service Worker 休眠或浏览器重启即清空。成功签名后才刷新空闲 TTL。
+ *
+ * **多钱包档案（P2-1）**：缓存 key 为 `profileId:address`；切换 / 删除档案时由
+ * `profileLifecycle` 调用 {@link lockAllUnlockedAccounts} 全部清空。读取摘要时也会
+ * 丢弃不属于当前活动档案的条目，避免外部直接修改存储后跨档案复用解锁态。
  */
 
 type UnlockedEntry = {
   address: `0x${string}`;
+  profileId: string;
   account: UnlockableLocalAccount;
   lastUsedAt: number;
   /** 到期主动清除内存账户；Service Worker 被回收时随进程一起消失。 */
@@ -23,11 +29,11 @@ type UnlockedEntry = {
 };
 
 const unlockedAccounts = new Map<string, UnlockedEntry>();
-/** 手动锁定 / 删除账户会递增；用于阻止解密中的请求在锁定后重新写回缓存。 */
+/** 手动锁定 / 删除账户 / 切换档案会递增；用于阻止解密中的请求在锁定后重新写回缓存。 */
 let lockEpoch = 0;
 
-function accountKey(address: string): string {
-  return address.trim().toLowerCase();
+function accountKey(profileId: string, address: string): string {
+  return `${profileId}:${address.trim().toLowerCase()}`;
 }
 
 /** 规范化地址；非法地址返回 null（不抛错到审批 UI）。 */
@@ -85,8 +91,12 @@ function scheduleEntryExpiry(key: string, entry: UnlockedEntry, ttlMs: number): 
   }, remainingMs);
 }
 
-async function getFreshEntry(address: `0x${string}`, knownTtlMs?: number): Promise<UnlockedEntry | null> {
-  const key = accountKey(address);
+async function getFreshEntry(
+  profileId: string,
+  address: `0x${string}`,
+  knownTtlMs?: number
+): Promise<UnlockedEntry | null> {
+  const key = accountKey(profileId, address);
   const entry = unlockedAccounts.get(key);
   if (!entry) {
     return null;
@@ -105,14 +115,15 @@ async function getFreshEntry(address: `0x${string}`, knownTtlMs?: number): Promi
   return entry;
 }
 
-/** 单个地址的解锁状态（供审批弹窗展示；不刷新 TTL）。 */
+/** 单个地址在当前档案的解锁状态（供审批弹窗展示；不刷新 TTL）。 */
 export async function getUnlockStatus(address: string): Promise<UnlockStatus> {
   const ttlMinutes = await loadUnlockTtlMinutes();
   const normalized = normalizeAddress(address);
   if (!normalized) {
     return { unlocked: false, expiresAt: null, ttlMinutes };
   }
-  const entry = await getFreshEntry(normalized, ttlMinutes * 60_000);
+  const profileId = await getActiveProfileId();
+  const entry = await getFreshEntry(profileId, normalized, ttlMinutes * 60_000);
   return entry
     ? {
         unlocked: true,
@@ -122,14 +133,14 @@ export async function getUnlockStatus(address: string): Promise<UnlockStatus> {
     : { unlocked: false, expiresAt: null, ttlMinutes };
 }
 
-/** 侧栏摘要；顺带清理已过期条目。 */
+/** 侧栏摘要（仅当前档案）；顺带清理已过期与其它档案的条目。 */
 export async function getUnlockSummary(): Promise<UnlockSummary> {
-  const ttlMinutes = await loadUnlockTtlMinutes();
+  const [ttlMinutes, activeProfileId] = await Promise.all([loadUnlockTtlMinutes(), getActiveProfileId()]);
   const ttlMs = ttlMinutes * 60_000;
   const now = Date.now();
   const accounts: UnlockSummary['accounts'] = [];
   for (const [key, entry] of unlockedAccounts) {
-    if (!isFresh(entry, ttlMs, now)) {
+    if (!isFresh(entry, ttlMs, now) || entry.profileId !== activeProfileId) {
       deleteEntry(key);
       continue;
     }
@@ -159,13 +170,15 @@ export async function getOrUnlockLocalAccount(address: `0x${string}`, password: 
     return { ok: false, reason: 'unlock_failed' };
   }
 
+  const profileId = await getActiveProfileId();
+  const key = accountKey(profileId, normalized);
   const stored = await getWalletAccountStoredByAddress(normalized);
   if (!stored) {
-    deleteEntry(accountKey(normalized));
+    deleteEntry(key);
     return { ok: false, reason: 'unlock_failed' };
   }
 
-  const cached = await getFreshEntry(normalized);
+  const cached = await getFreshEntry(profileId, normalized);
   if (cached) {
     return { ok: true, account: cached.account };
   }
@@ -181,13 +194,13 @@ export async function getOrUnlockLocalAccount(address: `0x${string}`, password: 
   if (epoch !== lockEpoch) {
     return { ok: false, reason: 'unlock_required' };
   }
-  const key = accountKey(normalized);
   const ttlMs = await readTtlMs();
   if (epoch !== lockEpoch) {
     return { ok: false, reason: 'unlock_required' };
   }
   const entry: UnlockedEntry = {
     address: normalized,
+    profileId,
     account,
     lastUsedAt: Date.now(),
     expiryTimer: null
@@ -204,11 +217,12 @@ export async function markUnlockedAccountUsed(address: `0x${string}`): Promise<v
     if (!normalized) {
       return;
     }
+    const profileId = await getActiveProfileId();
     const ttlMs = await readTtlMs();
-    const entry = await getFreshEntry(normalized, ttlMs);
+    const entry = await getFreshEntry(profileId, normalized, ttlMs);
     if (entry) {
       entry.lastUsedAt = Date.now();
-      scheduleEntryExpiry(accountKey(normalized), entry, ttlMs);
+      scheduleEntryExpiry(accountKey(profileId, normalized), entry, ttlMs);
     }
   } catch {
     /* 解锁态刷新是 best-effort，不把错误抛回签名完成路径 */

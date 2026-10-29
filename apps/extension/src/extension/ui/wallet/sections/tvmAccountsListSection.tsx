@@ -1,7 +1,7 @@
 import { AccountsListBase } from '~/components/common/wallet/accountsListBase';
 import type { TvmAccountSummary } from '~/types';
 
-const ACCOUNTS_ORDER_HINT = '列表顺序决定 TVM 管理页默认展示顺序；「上移」可将常用账户设为默认。';
+const ACCOUNTS_ORDER_HINT = '列表顺序决定当前档案的 TVM 管理页默认展示顺序；「上移」可将常用账户设为默认。';
 
 function shortMid(s: string, head: number = 10, tail: number = 8) {
   const x = s.trim();

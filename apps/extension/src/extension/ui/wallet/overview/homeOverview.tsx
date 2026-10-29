@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { evmTxSubmitSummaryText } from '~/hooks/walletPanelHelpers';
 import type { WalletHomeOverviewProps } from '~/types';
 import { openTab } from '~lib/extension';
+import { WALLET_PROFILES_STORAGE_KEY } from '~lib/vault/profiles';
 import { listTvmAccountSummaries } from '~lib/vault/tvmRecord';
 
 /**
@@ -17,8 +18,8 @@ export function WalletHomeOverview({
   onNavigate
 }: WalletHomeOverviewProps) {
   const accountHint = hasEvmAccounts
-    ? '列表第一项为默认 EVM 账户；在管理页「上移」可调整'
-    : '尚未导入，点击打开 EVM 管理页（新标签页）';
+    ? '当前档案列表第一项为默认 EVM 账户；在管理页「上移」可调整'
+    : '当前档案尚未导入，点击打开 EVM 管理页（新标签页）';
 
   const [tvmCount, setTvmCount] = useState(0);
 
@@ -38,7 +39,7 @@ export function WalletHomeOverview({
       if (areaName !== 'local') {
         return;
       }
-      if (changes.web3_wallet_tvm_accounts_bundle_v1) {
+      if (changes.web3_wallet_tvm_accounts_bundle_v1 || changes[WALLET_PROFILES_STORAGE_KEY]) {
         void refresh();
       }
     };
@@ -60,7 +61,7 @@ export function WalletHomeOverview({
         <OverviewNavRow
           title='DApp 全局设置'
           summary={dappGlobalSummary}
-          hint='默认账户、工具栏打开方式、网络与自定义 RPC、交易提交方式、已连接网站、站点授权策略'
+          hint='钱包档案、默认账户、工具栏打开方式、网络与自定义 RPC、交易提交方式、已连接网站、站点授权策略'
           onClick={() => onNavigate('settings')}
         />
         <OverviewNavRow
