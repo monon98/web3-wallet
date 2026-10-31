@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { evmTxSubmitSummaryText } from '~/hooks/walletPanelHelpers';
 import type { WalletHomeOverviewProps } from '~/types';
 import { openTab } from '~lib/extension';
+import { BTC_ACCOUNTS_BUNDLE_STORAGE_KEY, listBtcAccountSummaries } from '~lib/vault/btcRecord';
 import { WALLET_PROFILES_STORAGE_KEY } from '~lib/vault/profiles';
 import { listTvmAccountSummaries } from '~lib/vault/tvmRecord';
 
@@ -22,14 +23,16 @@ export function WalletHomeOverview({
     : '当前档案尚未导入，点击打开 EVM 管理页（新标签页）';
 
   const [tvmCount, setTvmCount] = useState(0);
+  const [btcCount, setBtcCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     const refresh = async () => {
-      const list = await listTvmAccountSummaries();
+      const [tvmList, btcList] = await Promise.all([listTvmAccountSummaries(), listBtcAccountSummaries()]);
       if (!cancelled) {
-        setTvmCount(list.length);
+        setTvmCount(tvmList.length);
+        setBtcCount(btcList.length);
       }
     };
 
@@ -39,7 +42,11 @@ export function WalletHomeOverview({
       if (areaName !== 'local') {
         return;
       }
-      if (changes.web3_wallet_tvm_accounts_bundle_v1 || changes[WALLET_PROFILES_STORAGE_KEY]) {
+      if (
+        changes.web3_wallet_tvm_accounts_bundle_v1 ||
+        changes[BTC_ACCOUNTS_BUNDLE_STORAGE_KEY] ||
+        changes[WALLET_PROFILES_STORAGE_KEY]
+      ) {
         void refresh();
       }
     };
@@ -75,6 +82,16 @@ export function WalletHomeOverview({
           summary={`${tvmCount} 个已保存 TVM 账户`}
           hint={tvmCount > 0 ? '列表第一项为默认 TVM；点击打开管理页' : '尚未导入，点击打开 TVM 管理页（新标签页）'}
           onClick={() => openTab('tabs/tvmAccounts.html')}
+        />
+        <OverviewNavRow
+          title='BTC 账户与 PSBT 签名'
+          summary={`${btcCount} 个已保存 BTC 账户（主网 P2WPKH）`}
+          hint={
+            btcCount > 0
+              ? '本地解密签名 PSBT，返回 raw tx 但不广播；点击打开管理页'
+              : '尚未导入，点击打开 BTC 管理页（新标签页）'
+          }
+          onClick={() => openTab('tabs/btcAccounts.html')}
         />
         <OverviewNavRow
           title='多链地址生成器'

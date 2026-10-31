@@ -3,6 +3,7 @@ import { extLogInfo } from '~lib/extensionLog';
 import { revokeTronSiteSessionsForProfile } from '~lib/walletUi/tronSiteSessions';
 import { revokeSiteAuthSessionsForProfile } from '~lib/walletUi/walletUiState';
 
+import { deleteBtcAccountsByProfile } from './btcRecord';
 import { deleteWalletProfileRecord, listWalletProfiles, switchWalletProfile } from './profiles';
 import { deleteWalletAccountsByProfile } from './record';
 import { deleteTvmAccountsByProfile } from './tvmRecord';
@@ -17,7 +18,7 @@ import { lockAllUnlockedAccounts } from './unlockSession';
  * 切换：只改 `activeProfileId`，随后清空所有已解锁账户；账户 / 会话按档案过滤，
  * 旧档案授权保留但不可见。
  *
- * 删除：先删除该档案的 EVM / TVM 账户与会话，再删除档案元数据并选择回退档案，
+ * 删除：先删除该档案的 EVM / TVM / BTC 账户与会话，再删除档案元数据并选择回退档案，
  * 最后清空解锁缓存。至少保留一个档案。
  */
 
@@ -45,9 +46,10 @@ export async function deleteWalletProfile(id: string): Promise<DeleteWalletProfi
     return { ok: false, reason: 'last_profile' };
   }
 
-  const [removedEvm, removedTvm] = await Promise.all([
+  const [removedEvm, removedTvm, removedBtc] = await Promise.all([
     deleteWalletAccountsByProfile(id),
     deleteTvmAccountsByProfile(id),
+    deleteBtcAccountsByProfile(id),
     revokeSiteAuthSessionsForProfile(id),
     revokeTronSiteSessionsForProfile(id)
   ]);
@@ -63,6 +65,7 @@ export async function deleteWalletProfile(id: string): Promise<DeleteWalletProfi
     nextActiveProfileId: result.nextActiveProfileId,
     removedEvm,
     removedTvm,
+    removedBtc,
     lockedCount
   });
   return result;

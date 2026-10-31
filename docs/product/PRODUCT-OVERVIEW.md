@@ -81,7 +81,7 @@
 
 ### A8. 多链范围（EVM / Tron / BTC）
 
-- **EVM**：主线。**Tron**：Web/服优先；**插件 DApp Stage 1（P2-4）已支持主网连接、TIP-191 / 旧式消息签名与交易签名**，测试网、网络切换与 `tron_signTypedData` 待后续。**BTC**：Web/服基本只读等；插件持有与签名后续评估。**合约不含 BTC**。
+- **EVM**：主线。**Tron**：Web/服优先；**插件 DApp Stage 1（P2-4）已支持主网连接、TIP-191 / 旧式消息签名与交易签名**，测试网、网络切换与 `tron_signTypedData` 待后续。**BTC**：Web/服以只读余额为主；**插件 Stage 1（P2-5）已支持主网 P2WPKH 账户持有与 PSBT 本地签名**，签名结果不广播，DApp 交互与广播 / 代广播待 D-3。**合约不含 BTC**。
 
 ---
 
@@ -92,7 +92,7 @@
 | 阶段          | 内容                                                            |
 | ------------- | --------------------------------------------------------------- |
 | B1 工程与共享 | pnpm monorepo、`packages/shared`、根 README、`.env.example`、CI |
-| B2 插件       | Vault、background、EIP-1193、postMessage、Tron DApp Stage 1（主网连接 / 消息 / 交易签名）、BTC 插件分期 |
+| B2 插件       | Vault、background、EIP-1193、postMessage、Tron DApp Stage 1（主网连接 / 消息 / 交易签名）、BTC 本地账户与 PSBT 签名 Stage 1（不广播） |
 | B3 Web        | 连接扩展、SIWE、服务端联调、多链 UI、批量查询页                 |
 | B4 服务端     | Auth、ChainGateway、tx 广播、批量 API、可选 DB                  |
 | B5 合约       | Foundry、ABI/地址进 shared；不含 BTC                            |

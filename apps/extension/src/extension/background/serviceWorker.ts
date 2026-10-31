@@ -6,6 +6,7 @@ import {
   RUNTIME_MSG_APPROVE_SITE_CONNECT,
   RUNTIME_MSG_APPROVE_TRON,
   RUNTIME_MSG_APPROVE_TYPED_DATA_SIGN,
+  RUNTIME_MSG_BTC_SIGN_PSBT,
   RUNTIME_MSG_DELETE_WALLET_PROFILE,
   RUNTIME_MSG_GET_UNLOCK_STATUS,
   RUNTIME_MSG_LOCK_UNLOCKED_ACCOUNTS,
@@ -35,6 +36,7 @@ import {
   approvePendingTypedDataSignAndNotify,
   rejectPendingTypedDataSignAndNotify
 } from '~lib/bridge/typedData/resolvePendingTypedDataSign';
+import { signBtcPsbtFromExtensionPage } from '~lib/btc/btcPsbtSigning';
 import { maybeOpenOnboardingTab } from '~lib/extension/onboarding';
 import { extLogDebug, extLogInfo, extLogWarn } from '~lib/extensionLog';
 import { deleteWalletProfile, switchActiveWalletProfile } from '~lib/vault/profileLifecycle';
@@ -57,8 +59,8 @@ import { revokeSiteAuthSessionsForTab } from '~lib/walletUi/walletUiState';
  * **生命周期**：标签页关闭或**整页刷新**（非 iframe）时按 tab 撤销站点会话（EVM 与 TRON 分开存储，需分别撤销），避免残留授权。
  *
  * **安全**：不记录私钥/助记词/口令；解密后的 viem 账户仅在 background 内存缓存至解锁 TTL（P2-2）；
- * TRON 签名每次审批都要求口令，不做 TVM 解锁缓存。签名仍须用户在每个审批弹窗确认（见 `vault/unlockSession`、
- * `vault/tvmSigning` 与 `resolvePending*`）。
+ * TRON 签名与 BTC PSBT 签名每次审批都要求口令，不做解锁缓存。签名仍须用户在每个审批弹窗 / 扩展页确认
+ * （见 `vault/unlockSession`、`vault/tvmSigning`、`vault/btcSigning` 与 `resolvePending*`）。
  *
  * 架构边界见 `docs/engineering/TECHNICAL-SOLUTION.md` 信任边界与扩展章节。
  */
@@ -239,6 +241,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (t === RUNTIME_MSG_REJECT_TRON) {
       extLogInfo('runtime_reject_tron', { type: t });
       void rejectPendingTronAndNotify().then(sendResponse);
+      return true;
+    }
+    // --- BTC PSBT 签名（P2-5）：扩展页提交账户地址 / PSBT / vault 口令 ---
+    if (t === RUNTIME_MSG_BTC_SIGN_PSBT) {
+      const raw = message as { address?: unknown; psbtBase64?: unknown; password?: unknown };
+      void signBtcPsbtFromExtensionPage(raw).then(sendResponse);
       return true;
     }
     // --- 账户解锁态（P2-2）：审批弹窗按地址读取，侧栏读取全部摘要 ---

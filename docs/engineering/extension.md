@@ -2,13 +2,13 @@
 
 - **包名（pnpm filter）**：`web3-wallet`（与磁盘路径 `apps/extension` 不同，属历史命名）。
 - **本地类型**：`src/extension/types/*.ts`，聚合出口 **`src/extension/types/index.ts`**（`export type * from './…'`）；引用 **`~/types`**（见 `tsconfig.json` 的 `paths`）。**无依赖数值常量**（如批量上限）见 **`extension/constants/`**，引用 **`~/constants`**。
-- **栈**：Plasmo MV3、React 19、UnoCSS、viem、bip39（详见 [TECHNICAL-SOLUTION.md §4.1](./TECHNICAL-SOLUTION.md)）。
+- **栈**：Plasmo MV3、React 19、UnoCSS、viem、bip39、`tronweb`、`bitcoinjs-lib` + `@bitcoinerlab/secp256k1`（详见 [TECHNICAL-SOLUTION.md §4.1](./TECHNICAL-SOLUTION.md)）。
 - **`zod` 构建约束**：根 `pnpm.overrides` 的全局 `zod@3.25.76` 供 ESLint / `zod-validation-error` 使用；扩展经 scoped override **`"@plugin/shared>zod": "3.24.2"`** 打包 **3.24.2**。不要直接移除该 override 或把 `@plugin/shared` 升到 3.25+，否则 Parcel 会把 zod 的 `./v3/external.js` external 化，导致 popup / sidepanel 白屏；详见 [runbook · extension-mv3.md](../runbook/extension-mv3.md)。
 - **打开方式**：工具栏图标默认打开 **popup**（`popup.tsx` / `action.default_popup`）。用户可在侧栏「DApp 全局设置 → 工具栏打开方式」切换为 **侧边栏模式**；设置存于 `chrome.storage.local['web3_wallet_interface_mode_v1']`，由 [`interfaceMode.ts`](../../apps/extension/src/extension/utils/walletUi/interfaceMode.ts) 同步 `chrome.action.setPopup` 与 `sidePanel.setPanelBehavior({ openPanelOnActionClick })` 应用，Service Worker 启动 / 安装 / 升级时按当前设置重新应用。网页右键菜单「打开侧边栏」始终可用。**不要硬编码** `openPanelOnActionClick` 或动态 popup，否则会覆盖用户选择；工具栏入口历史问题见 [runbook · extension-mv3.md](../runbook/extension-mv3.md)。
 - **面板与 hooks 源文件命名（钱包）**：`src/extension/ui/wallet/**`、`src/extension/hooks/**` 下 `*.ts(x)` 使用 **camelCase**（小驼峰），如 `walletPanelRoot.tsx`、`useWalletPanel.ts`；聚合出口 `index.ts` 除外。由 `eslint.config.mjs` 中 `unicorn/filename-case`（`camelCase`）约束；Plasmo 入口（如 `sidepanel.tsx`、`popup.tsx`、`background.ts`）保持框架约定文件名。
 - **OpenCode 范围规则**：`apps/extension/AGENTS.md`（读取 `apps/extension/**` 内文件时自动加载）。
 - **当前实现线索**：`src/background.ts`（侧载 `extension/background/serviceWorker.ts`）、`src/contents/`（见下文「内容脚本与 DApp 桥接」）、`src/extension/utils/`（bridge / vault / wallet-ui 等）、`src/extension/ui/`（面板等扩展专有 UI）、`src/extension/hooks/`；**类型**仅从 **`~/types`** 聚合；与 Web 共用的表单/按钮等见 [**@plugin/ui**](./ui.md)。现状摘要见技术方案 **§4.1「当前代码基线」** 与 **§10**。Plasmo / Parcel 构建踩坑见 [runbook · extension-mv3.md](../runbook/extension-mv3.md)。
-- **开发态调试日志**：[`src/extension/utils/extensionLog.ts`](../../apps/extension/src/extension/utils/extensionLog.ts)；**按控制台上下文分组的前缀索引表**见 [TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) **§4.1** 小节「开发态可观测性（扩展日志索引）」。`NODE_ENV !== 'production'` 时在 **Service Worker** 控制台输出 `bridge_*` / `bridge_handler_reject` / `site_connect_blocked` / `personal_sign_blocked` / `typed_data_sign_blocked` / `runtime_*`（如 `runtime_approve_site_connect`）/ `unlock_session` / `sw_lifecycle` / `tab_sessions_revoked` / `side_panel_open` / `side_panel_open_failed` / `approval_popup_create_failed` / `connect_approval_address` / `readonly_rpc_error` / `custom_chain_coerce` / `site_session` / `wallet_chain_set` / `wallet_interface_mode` / `vault_bundle_coerce` / `resolve_*` / `reject_*` / `*_deferred` / `approval_popup_*` 等；隔离脚本 [`allUrls.ts`](../../apps/extension/src/contents/allUrls.ts) 输出 `cs_bridge_*`；MAIN 世界 [`inpageEvm.ts`](../../apps/extension/src/contents/inpageEvm.ts) 输出 `inpage_bridge_*`、[`inpageTron.ts`](../../apps/extension/src/contents/inpageTron.ts) 输出 `inpage_tron_bridge_*`（均在**页面开发者工具**中选对应扩展帧 / 上下文查看；侧栏与弹窗 UI 另有 `panel_*`、`panel_action`、`wallet_ui_pruned`（读状态时修剪会话）；**独立审批窗口**（`site-connect` / `sign-personal` / `sign-typed-data` / `sign-send-transaction`）另有 `tab_*`）。**不得**记录口令、助记词、私钥与待签原文（与 [web3-security](../../.opencode/rules/web3-security.md) 一致）。生产构建默认静默。
+- **开发态调试日志**：[`src/extension/utils/extensionLog.ts`](../../apps/extension/src/extension/utils/extensionLog.ts)；**按控制台上下文分组的前缀索引表**见 [TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) **§4.1** 小节「开发态可观测性（扩展日志索引）」。`NODE_ENV !== 'production'` 时在 **Service Worker** 控制台输出 `bridge_*` / `bridge_handler_reject` / `site_connect_blocked` / `personal_sign_blocked` / `typed_data_sign_blocked` / `runtime_*`（如 `runtime_approve_site_connect`）/ `unlock_session` / `sw_lifecycle` / `tab_sessions_revoked` / `side_panel_open` / `side_panel_open_failed` / `approval_popup_create_failed` / `connect_approval_address` / `readonly_rpc_error` / `custom_chain_coerce` / `site_session` / `wallet_chain_set` / `wallet_interface_mode` / `vault_bundle_coerce` / `btc_vault_bundle_coerce` / `resolve_*` / `reject_*` / `*_deferred` / `approval_popup_*` 等；隔离脚本 [`allUrls.ts`](../../apps/extension/src/contents/allUrls.ts) 输出 `cs_bridge_*`；MAIN 世界 [`inpageEvm.ts`](../../apps/extension/src/contents/inpageEvm.ts) 输出 `inpage_bridge_*`、[`inpageTron.ts`](../../apps/extension/src/contents/inpageTron.ts) 输出 `inpage_tron_bridge_*`（均在**页面开发者工具**中选对应扩展帧 / 上下文查看；侧栏与弹窗 UI 另有 `panel_*`、`panel_action`、`wallet_ui_pruned`（读状态时修剪会话）；**独立审批窗口**（`site-connect` / `sign-personal` / `sign-typed-data` / `sign-send-transaction`）另有 `tab_*`）。**不得**记录口令、助记词、私钥与待签原文（与 [web3-security](../../.opencode/rules/web3-security.md) 一致）。生产构建默认静默。
 
 ## 源码目录（`src/`）
 
@@ -17,18 +17,18 @@
 | `background.ts`、`popup.tsx`、`sidepanel.tsx`、`contents/`、`tabs/`、`devtools.tsx`、`assets/` | Plasmo 约定的入口与页面资源，**保持在 `src/` 根下**（全局样式等：`import '~/assets/style.css'`）                                  |
 | [`extension/hooks/`](../../apps/extension/src/extension/hooks/)                                | 钱包 React hooks（`~/hooks/*`）                                                                                                   |
 | [`extension/ui/`](../../apps/extension/src/extension/ui/)                                      | 扩展专有 React UI（`~/components/*`）                                                                                             |
-| [`extension/types/`](../../apps/extension/src/extension/types/)                                | 本地类型（`~/types`）；**Vault 形状**（含 EVM + TVM）集中在 [`vault.ts`](../../apps/extension/src/extension/types/vault.ts)       |
+| [`extension/types/`](../../apps/extension/src/extension/types/)                                | 本地类型（`~/types`）；**Vault 形状**（含 EVM + TVM + BTC）集中在 [`vault.ts`](../../apps/extension/src/extension/types/vault.ts)，BTC 签名预览 / 结果类型在 [`btc.ts`](../../apps/extension/src/extension/types/btc.ts) |
 | [`extension/constants/`](../../apps/extension/src/extension/constants/)                        | 无 `import` 的共享数值常量（`~/constants`，如 [`walletLimits.ts`](../../apps/extension/src/extension/constants/walletLimits.ts)） |
 | [`extension/utils/`](../../apps/extension/src/extension/utils/)                                | bridge、**vault**（加密账户包与签名）、`walletUi`、extension 壳层、`extensionLog`（`~lib/*`）                                     |
-| [`extension/web3/`](../../apps/extension/src/extension/web3/)                                  | 链上工具：`hd`、`evm`/`tvm`/`btc` 批量地址、bip39 演示（`~web3`）                                                                 |
+| [`extension/web3/`](../../apps/extension/src/extension/web3/)                                  | 链上工具：`hd`、`evm`/`tvm`/`btc` 批量地址、BTC P2WPKH / PSBT、bip39 演示（`~web3`）                                              |
 | [`extension/background/`](../../apps/extension/src/extension/background/)                      | Service Worker 实现体（由根目录 `background.ts` 侧载）                                                                            |
 
 ### `vault` 与 `web3` 目录边界（扩展内）
 
 | 目录                                               | 放什么                                                                                                                         | 典型模块                                                                      |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| **`src/extension/utils/vault/`**（`~lib/vault/*`） | **本地钱包信任域**：加密存储、解密签名、账户包读写、**background 内存解锁态**；**不**放「纯链上派生 / 批量生成地址」实现。     | `record`、`tvmRecord`、`crypto`、`signing`、`unlockSession`、`unlockSettings` |
-| **`src/extension/web3/`**（`~web3`、`~web3/...`）  | **链上与密码学工具**：EVM HD 路径与地址派生、TVM/BTC 批量地址、`viem`/`bitcoinjs-lib` 等；**不**写 `chrome.storage` 账户密文。 | `base/hd/derive`、`evm/addressGenerator`、`tvm/tvmAddressGenerator`、`btc/*`  |
+| **`src/extension/utils/vault/`**（`~lib/vault/*`） | **本地钱包信任域**：加密存储、解密签名、账户包读写、**background 内存解锁态**；**不**放「纯链上派生 / 批量生成地址」实现。     | `record`、`tvmRecord`、`btcRecord`、`crypto`、`signing`、`btcSigning`、`unlockSession`、`unlockSettings` |
+| **`src/extension/web3/`**（`~web3`、`~web3/...`）  | **链上与密码学工具**：EVM HD 路径与地址派生、TVM/BTC 批量地址、BTC WIF / PSBT、`viem`/`bitcoinjs-lib` 等；**不**写 `chrome.storage` 账户密文。 | `base/hd/derive`、`evm/addressGenerator`、`tvm/tvmAddressGenerator`、`btc/btcWallet`、`btc/btcPsbt`  |
 
 **新增代码时**：侧栏导入校验、标签页多链生成、批量路径展开等 → 扩展现有 **`web3`** 子路径或在其旁新增文件；**不要**再向 `vault` 增加地址生成器类模块。需要落盘或解密时，在 **`vault`** 调用 **`web3`** 的纯函数完成派生后再加密写入。
 
@@ -84,7 +84,7 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 | `eth_sendRawTransaction`                                              | 参数 `[serializedTx]`；须站点已连接；由 [`broadcastSignedRawTransaction`](../../apps/extension/src/extension/utils/walletUi/readonlyEvmRpc.ts) 经当前链配置的 RPC 广播，**无需**口令（交易已离线签好）                                                                                                                                                                                                                                                                                                                       |
 | 互斥                                                                  | **EVM 连接挂起**、**`personal_sign` / `eth_sign` 挂起**、**EIP-712 挂起**、**`eth_sendTransaction` / `eth_signTransaction` 挂起**、**TRON 连接 / 消息 / 交易挂起**五者不能同时进行；`RUNTIME_MSG_*` 见 [`constants.ts`](../../apps/extension/src/extension/utils/bridge/constants.ts) |
 
-仍未实现或受限：**BTC** 仅地址派生工具（钱包 / 签名未实现）。TRON DApp 已由 P2-4 Stage 1 接入，详见下文「Tron DApp（P2-4）」。
+仍未实现或受限：**BTC** Stage 1 仅支持扩展页主网 P2WPKH 账户与 PSBT 本地签名（不广播、无 DApp 注入），详见下文「BTC 钱包与 PSBT 签名（P2-5）」。TRON DApp 已由 P2-4 Stage 1 接入，详见下文「Tron DApp（P2-4）」。
 
 ### 网络与自定义 RPC 链（P2-3）
 
@@ -98,9 +98,9 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 ### 多钱包档案（P2-1）
 
 - **存储**：[`profiles.ts`](../../apps/extension/src/extension/utils/vault/profiles.ts) 使用 `chrome.storage.local['web3_wallet_profiles_v1']` 保存档案元数据与 `activeProfileId`；默认档案 ID 固定为 `default`，旧数据缺少 `profileId` 时归入该档案。档案记录不含任何密钥材料。
-- **隔离方式**：EVM / TVM 账户记录与 `siteAuthSessions` 增加可选 `profileId`；账户列表、增删改、排序、清空、按地址解密、站点会话读取与撤销都只作用于当前档案，其它档案的数据保留但不可见。
-- **切换 / 删除**：侧栏「DApp 全局设置 → 钱包档案」发送 `RUNTIME_MSG_SWITCH_WALLET_PROFILE` / `RUNTIME_MSG_DELETE_WALLET_PROFILE`，由 Service Worker 调用 [`profileLifecycle.ts`](../../apps/extension/src/extension/utils/vault/profileLifecycle.ts) 执行；切换与删除都会调用 `lockAllUnlockedAccounts()`。删除会先清理该档案的 EVM / TVM 账户与站点会话，再删除元数据；**至少保留一个档案**。
-- **上限**：最多 **10** 个档案，档案名 **1–32** 字符且不区分大小写唯一，每档案最多 **50** 个 EVM / TVM 账户（[`walletLimits.ts`](../../apps/extension/src/extension/constants/walletLimits.ts)）。
+- **隔离方式**：EVM / TVM / BTC 账户记录与 `siteAuthSessions` 增加可选 `profileId`；账户列表、增删改、排序、清空、按地址解密、站点会话读取与撤销都只作用于当前档案，其它档案的数据保留但不可见。
+- **切换 / 删除**：侧栏「DApp 全局设置 → 钱包档案」发送 `RUNTIME_MSG_SWITCH_WALLET_PROFILE` / `RUNTIME_MSG_DELETE_WALLET_PROFILE`，由 Service Worker 调用 [`profileLifecycle.ts`](../../apps/extension/src/extension/utils/vault/profileLifecycle.ts) 执行；切换与删除都会调用 `lockAllUnlockedAccounts()`。删除会先清理该档案的 EVM / TVM / BTC 账户与站点会话，再删除元数据；**至少保留一个档案**。
+- **上限**：最多 **10** 个档案，档案名 **1–32** 字符且不区分大小写唯一，每档案最多 **50** 个 EVM / TVM / BTC 账户（[`walletLimits.ts`](../../apps/extension/src/extension/constants/walletLimits.ts)）。
 - **当前边界**：P2-1 只创建空档案，账户继续由现有 EVM / TVM 管理页导入；不提供引导式助记词创建 / 恢复、档案级独立口令或 DApp `accountsChanged` 广播。切换后 DApp 需重新调用 `eth_accounts` 或刷新页面。
 
 ### 已连接站点管理（P2-6）
@@ -151,6 +151,16 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 - **站点授权**：[`tronSiteSessions.ts`](../../apps/extension/src/extension/utils/walletUi/tronSiteSessions.ts) 使用独立键 `web3_wallet_tron_site_sessions_v1`，记录 origin、Base58 / hex 地址、`profileId` 与授权范围；侧栏「已连接网站」单独列出 TRON 会话并支持单站 / 全部撤销，删除档案、关闭标签或会话过期时修剪。
 - **当前边界**：仅 TRON 主网，不做网络切换 / 测试网；不提供 `tron_signTypedData`、TVM 解锁缓存、TronLink 其余旧式方法；页面需经白名单注入（生产域名须显式追加 match pattern）。
 
+### BTC 钱包与 PSBT 签名（P2-5 Stage 1）
+
+- **范围**：主网 **P2WPKH**（`bc1q…`）；支持压缩 WIF（`5` / `K` / `L` 开头）或 64 位十六进制私钥导入，也可在本地生成新账户。测试网、其它脚本类型、DApp 注入与广播 / 代广播不在 Stage 1。
+- **存储**：`chrome.storage.local['web3_wallet_btc_accounts_bundle_v1']`（`BtcAccountsBundleV1`）保存当前全部档案；每条记录只含 `id` / `label` / `walletKind` / `address` / `scriptKind` / `network` / `profileId` 与 PBKDF2 + AES-GCM 密文（`saltB64` / `ivB64` / `cipherB64`），**不含 WIF 或明文私钥**。旧记录缺少 `profileId` 时归入默认档案。
+- **导入 / 生成**：表单见 [`useBtcImportForm.ts`](../../apps/extension/src/extension/hooks/useBtcImportForm.ts) 与 [`btcImportAccountSection.tsx`](../../apps/extension/src/extension/ui/wallet/sections/btcImportAccountSection.tsx)；生成由 [`btcWallet.ts`](../../apps/extension/src/extension/web3/btc/btcWallet.ts) 本地完成，返回的 WIF **仅在页面内存中一次性展示**，用户确认「已备份」后清空，不写日志 / 存储。
+- **列表管理**：[`btcAccounts.tsx`](../../apps/extension/src/tabs/btcAccounts.tsx) 与 [`useBtcAccountMutations.ts`](../../apps/extension/src/extension/hooks/useBtcAccountMutations.ts) 支持重命名、删除、排序与清空，均只作用于当前档案；重复地址检查也仅限当前档案。
+- **PSBT 预览**：[`btcPsbt.ts`](../../apps/extension/src/extension/web3/btc/btcPsbt.ts) 在扩展页本地解析（不接触私钥），要求全部输入属于所选账户、每个输入带 `witnessUtxo`、无既有签名 / redeem / witness script、仅 `SIGHASH_ALL`、手续费为正、输入 / 输出各 ≤100；展示输入 / 输出 / 手续费，手续费超过输入 **10%** 或 **0.01 BTC** 时提示复核（不阻断）。
+- **签名**：扩展页通过 `RUNTIME_MSG_BTC_SIGN_PSBT` 把地址、PSBT 与口令交给 background；[`btcSigning.ts`](../../apps/extension/src/extension/utils/vault/btcSigning.ts) 用口令解密并校验派生地址一致，[`btcPsbtSigning.ts`](../../apps/extension/src/extension/utils/btc/btcPsbtSigning.ts) 再次执行同一套校验后签名并 finalize。返回 `signedPsbtBase64` / `txHex` / `txid` / 手续费与输入输出数量，**不广播**；每次签名都要求口令，不做 BTC 解锁缓存。
+- **日志边界**：只记录 `panel_action`（如 `btc_import_private_key_ok` / `btc_generate_account_ok` / `btc_psbt_preview_ok` / `btc_psbt_sign_ok`）与 `btc_vault_bundle_coerce`（仅非法记录数量）；不记录 WIF、私钥、口令、PSBT 原文或输出地址明细。
+
 ### 相关代码入口
 
 - **Background 枢纽**：[ `background.ts` ](../../apps/extension/src/background.ts)
@@ -162,4 +172,5 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 - **EIP-712 弹窗**：[`openTypedDataSignPopup.ts`](../../apps/extension/src/extension/utils/bridge/typedData/openTypedDataSignPopup.ts)、[`pendingTypedDataSign.ts`](../../apps/extension/src/extension/utils/bridge/typedData/pendingTypedDataSign.ts)、[`resolvePendingTypedDataSign.ts`](../../apps/extension/src/extension/utils/bridge/typedData/resolvePendingTypedDataSign.ts)
 - **交易弹窗**（`eth_sendTransaction` / `eth_signTransaction`）：[`openSendTransactionPopup.ts`](../../apps/extension/src/extension/utils/bridge/transaction/openSendTransactionPopup.ts)（`openSendTransactionApprovalPopup`）、[`pendingSendTransaction.ts`](../../apps/extension/src/extension/utils/bridge/transaction/pendingSendTransaction.ts)、[`resolvePendingSendTransaction.ts`](../../apps/extension/src/extension/utils/bridge/transaction/resolvePendingSendTransaction.ts)、[`signSendTransaction` 页](../../apps/extension/src/tabs/signSendTransaction.tsx)
 - **TRON 审批**（P2-4）：[`pendingTron.ts`](../../apps/extension/src/extension/utils/bridge/tron/pendingTron.ts)、[`openTronApprovalPopup.ts`](../../apps/extension/src/extension/utils/bridge/tron/openTronApprovalPopup.ts)、[`tronBridge.ts`](../../apps/extension/src/extension/utils/bridge/tron/tronBridge.ts)、[`resolvePendingTron.ts`](../../apps/extension/src/extension/utils/bridge/tron/resolvePendingTron.ts)、[`tronApproval.tsx`](../../apps/extension/src/tabs/tronApproval.tsx)；校验与签名见 [`tronTransaction.ts`](../../apps/extension/src/extension/web3/tvm/tronTransaction.ts)、[`tvmSigning.ts`](../../apps/extension/src/extension/utils/vault/tvmSigning.ts)
+- **BTC 账户 / 签名**（P2-5）：[`btcAccounts.tsx`](../../apps/extension/src/tabs/btcAccounts.tsx)、[`useBtcPsbtSigner.ts`](../../apps/extension/src/extension/hooks/useBtcPsbtSigner.ts)、[`btcPsbtSignerSection.tsx`](../../apps/extension/src/extension/ui/wallet/sections/btcPsbtSignerSection.tsx)；存储与解密见 [`btcRecord.ts`](../../apps/extension/src/extension/utils/vault/btcRecord.ts)、[`btcSigning.ts`](../../apps/extension/src/extension/utils/vault/btcSigning.ts)；PSBT 校验 / 签名见 [`btcPsbt.ts`](../../apps/extension/src/extension/web3/btc/btcPsbt.ts)；background 入口 [`btcPsbtSigning.ts`](../../apps/extension/src/extension/utils/btc/btcPsbtSigning.ts)
 - **产品对照**：[prd-extension.md](../product/prd-extension.md)；整体能力域见 [PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md)。

@@ -6,7 +6,7 @@
 >
 > **事实来源**：[TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) §5 / §8 / §9 / §10、各 `docs/product/prd-*.md`。
 >
-> **最后更新**：2026-10-28
+> **最后更新**：2026-10-31
 
 ## 执行顺序
 
@@ -57,7 +57,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 | P2-2 | 会话级解锁 / 自动锁定                                  | [x]  | 解锁态有 TTL；签名不再每次输入口令；锁定后敏感操作重新验证               |
 | P2-3 | 自定义 RPC 链                                          | [x]  | 可添加 / 编辑 / 删除链；只读 RPC 与切链校验；不破坏内置链                |
 | P2-4 | Tron DApp：`tronweb` + TronLink 风格注入与签名         | [x]  | 注入目标与 TIP-1193 / TronLink 约定一致；账户请求、消息 / 交易签名可联调 |
-| P2-5 | BTC 钱包与签名                                         | [ ]  | 当前仅有地址派生；补齐持有、签名与 DApp 交互边界                         |
+| P2-5 | BTC 钱包与签名                                         | [~]  | 主网 P2WPKH 持有 / 导入 / 生成与 PSBT 本地签名已完成；DApp 交互与广播 / 代广播受 D-3 阻塞 |
 | P2-6 | 已连接站点搜索 / 分组 / 导出                           | [x]  | 站点多时可用；不泄露密钥材料                                             |
 | P2-7 | 生产级 DApp 全量验收                                   | [ ]  | 主流 DApp 连接、签名、交易、切链路径回归                                 |
 
@@ -68,6 +68,8 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 > **P2-6 执行记录（2026-10-25）**：侧栏「DApp 全局设置 → 已连接网站」新增搜索、分组与 CSV 导出。搜索不区分大小写，支持 origin / 公开地址及空格分隔组合词；分组可选不分组、按暴露地址、按授权范围（持久 / 定时 / 仅当前标签）。导出仅针对当前筛选结果，字段限定为站点 origin、公开 EVM 地址、授权范围、标签页 ID 与 ISO 过期时间，并做 CSV 公式注入防护与 UTF-8 BOM；不读取或输出私钥、助记词、口令、RPC URL 等其他配置。视图逻辑集中在 `connectedSitesView.ts`，侧栏只负责交互与展示。验证：扩展 `typecheck` / `lint` / `plasmo build`；临时 Node 脚本覆盖筛选、分组、范围文案与 CSV 内容；浏览器手工回归待 P4-1。
 >
 > **P2-4 执行记录（2026-10-29，Stage 1）**：新增 MAIN 世界 `contents/inpageTron.ts`，注入 TIP-1193 `window.tron`、TronLink 兼容 `window.tronLink` 与只做签名的 `window.tronWeb`；请求经独立桥接方法 `tron_request`（`{ method, params }`）进入 background，不复用 `eip1193_request`。Stage 1 **仅 TRON 主网**（`0x2b6653dc`），支持 `eth_chainId` / `eth_accounts` / `eth_requestAccounts` / `tron_requestAccounts`（TronLink `{ code: 200 | 4000 | 4001 }`）/ `tron_signMessage`（TIP-191）/ `tron_signMessageV1`（旧式头）/ `tron_signTransaction` / `tron_disconnect`。连接、消息、交易共用 `chrome.storage.session['web3_wallet_pending_tron_v1']` 与 `tabs/tronApproval.tsx`；与四类 EVM 挂起五者互斥。TRON 站点授权独立存 `web3_wallet_tron_site_sessions_v1`，按 `profileId` 隔离并在删除档案 / 关闭标签时修剪，侧栏单独展示 / 撤销。交易签名前强制 `txCheck`（`raw_data` 必须重序列化为同一 `raw_data_hex` 且哈希等于 `txID`），审批预览只取 `raw_data_hex` 反解；拒绝已签名、非 0 `Permission_id`、`auths`、多合约、owner 不匹配、过期与 9 类之外合约。TVM **不新增解锁缓存**，每次审批输入口令。**未做**：测试网 / 网络切换、`tron_signTypedData`、TronLink 其余旧式方法。验证：扩展 `typecheck` / `lint` / `plasmo build`；TronWeb `txCheck` / `deserializeTransaction` 用 9 类合约及篡改、追加合约、类型不匹配用例跑通；浏览器手工回归待 P4-1。
+>
+> **P2-5 执行记录（2026-10-31，Stage 1）**：新增 `chrome.storage.local['web3_wallet_btc_accounts_bundle_v1']`（`BtcAccountsBundleV1`，记录带 `profileId`，旧记录归入默认档案），仅支持**主网 P2WPKH**（`bc1q…`）；支持压缩 WIF / 64 位十六进制私钥导入与本地生成，生成的 WIF 只在扩展页内存中一次性展示，确认备份后清空、不落盘。新增 `tabs/btcAccounts.tsx`：账户列表（重命名 / 删除 / 排序 / 清空，重复地址检查仅限当前档案）、导入 / 生成、PSBT 预览与签名。PSBT 校验要求全部输入属于所选账户、每个输入带 `witnessUtxo`、无既有签名 / redeem / witness script、仅 `SIGHASH_ALL`、手续费为正、输入 / 输出各 ≤100；手续费超过输入 10% 或 0.01 BTC 时提示复核但不阻断。签名经 `RUNTIME_MSG_BTC_SIGN_PSBT` 在 background 逐次口令解密，返回已 finalize 的 PSBT / raw tx / txid，**不广播**；不做 BTC 解锁缓存，也不接入 DApp 注入。删除档案同时清理其 BTC 账户。验证：扩展 `typecheck` / `lint` / `format:check` / `plasmo build`（产物含 `tabs/btcAccounts.html` 与 background `sign_btc_psbt`）；PSBT finalize / txid 用 bitcoinjs-lib v7 + `@bitcoinerlab/secp256k1` 在 Node 侧验证。**剩余**：DApp 交互与广播 / 代广播受 **D-3** 阻塞；浏览器手工回归待 P4-1。
 
 ## P2-1 多钱包档案（已拍板 2026-10-29）
 
@@ -139,7 +141,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 | --- | ---------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------- |
 | D-1 | EVM 目标链、测试网 / 主网、RPC 供应商    | [!]  | 影响 `SERVER_RPC_URL`、Web 默认链与合约地址表                                                              |
 | D-2 | Tron 网络与 API Key 策略                 | [!]  | 主网 / 测试网、TronGrid 配额与限流                                                                         |
-| D-3 | BTC 是否提供代广播及合规边界             | [!]  | 当前仅只读地址余额；广播能力与合规需确认                                                                   |
+| D-3 | BTC 是否提供代广播及合规边界             | [!]  | 扩展已支持主网 P2WPKH 本地 PSBT 签名（不广播）；广播 / 代广播与合规边界待确认                               |
 | D-4 | 批量查询限额 / QPS / 缓存 / 是否登录可见 | [x]  | 已拍板：每链 ≤20；匿名 30 / 登录 120 次/分钟；缓存 15s + stale 5min；匿名可用、登录限额更高（实现见 P1-2） |
 | D-5 | ERC-4337 调研                            | [ ]  | UserOperation / Bundler / Paymaster 在资金分散 / 归集场景的可行性；结论前不绑定实现                        |
 

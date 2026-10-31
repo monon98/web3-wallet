@@ -1,6 +1,6 @@
-# 安全自检（P4-2 / P4-5 / P2-1 / P2-2 / P2-3 / P2-4 / P2-6 / P4-3 / P4-4）
+# 安全自检（P4-2 / P4-5 / P2-1 / P2-2 / P2-3 / P2-4 / P2-5 / P2-6 / P4-3 / P4-4）
 
-> **状态**：2026-10-22 完成首轮自检与 P4-5 会话改造；2026-10-23 补充 P2-2 扩展解锁态与 P2-3 自定义 RPC 链；2026-10-25 补充 P2-6 已连接站点导出边界、P4-3 安装 / 升级引导与商店隐私文案，以及 P4-4 指标端点鉴权 / 标签边界；2026-10-29 补充 P2-1 多钱包档案隔离与切换清空解锁、P2-4 TRON DApp 注入 / 签名边界。覆盖当前已实现的扩展 / Web / 服务端边界。
+> **状态**：2026-10-22 完成首轮自检与 P4-5 会话改造；2026-10-23 补充 P2-2 扩展解锁态与 P2-3 自定义 RPC 链；2026-10-25 补充 P2-6 已连接站点导出边界、P4-3 安装 / 升级引导与商店隐私文案，以及 P4-4 指标端点鉴权 / 标签边界；2026-10-29 补充 P2-1 多钱包档案隔离与切换清空解锁、P2-4 TRON DApp 注入 / 签名边界；2026-10-31 补充 P2-5 BTC 账户持有与 PSBT 本地签名边界。覆盖当前已实现的扩展 / Web / 服务端边界。
 >
 > **适用范围**：`apps/extension`、`apps/web`、`apps/server` 与根依赖锁定。接口语义以 [TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) §5 为准。
 
@@ -8,7 +8,7 @@
 
 | 层         | 持有 / 不持有                                                                  | 说明                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| 扩展       | **唯一**可解密助记词 / 私钥并签名的端；解密账户仅在 background 内存按 TTL 缓存（**TVM 不缓存，逐次口令解密**） | 敏感能力经 background / vault 收敛；解锁态不落盘、不进入 content script / 网页；桥接响应不返回私钥 / 助记词明文 |
+| 扩展       | **唯一**可解密助记词 / 私钥并签名的端；解密账户仅在 background 内存按 TTL 缓存（**TVM / BTC 不缓存，逐次口令解密**） | 敏感能力经 background / vault 收敛；解锁态不落盘、不进入 content script / 网页；桥接响应不返回私钥 / 助记词明文 |
 | Web        | 不持有私钥、助记词；会话 token 在 **HttpOnly Cookie**，页面只保留 CSRF token   | 只提交公开地址与已签名 raw tx；不接触扩展本地密钥                                                               |
 | 服务端     | 不持有用户私钥 / 助记词；只保存 challenge、公开地址、会话与链上公开数据        | 不接收签名原文以外的密钥材料，不把 raw tx / token 写入日志                                                      |
 | 第三方数据 | Etherscan / TronGrid / Esplora 只接收公开地址与查询参数，不接收会话或密钥材料  | API Key 仅经服务端环境变量或请求头使用                                                                          |
@@ -22,6 +22,7 @@
 | 扩展解锁态       | 通过             | P2-2：解密后的 viem 账户仅存 background 内存，按 `profileId:address` 隔离；默认空闲 15 分钟、可配 1–120 分钟，支持手动全部锁定；不写 `chrome.storage`；每次签名仍须审批弹窗确认；Service Worker 休眠 / 浏览器重启即失效                                                |
 | 多钱包档案       | 通过             | P2-1：档案元数据与 `activeProfileId` 存 `web3_wallet_profiles_v1`，不含密钥；EVM / TVM 账户与站点会话按 `profileId` 逻辑隔离；切换 / 删除在 Service Worker 执行并清空解锁缓存；删除档案同时清理其账户与会话，至少保留一个档案                                          |
 | TRON DApp 签名   | 通过             | P2-4：MAIN 世界只注入 provider，不持有密钥；`tron_request` 与 EVM 分轨且与四类 EVM 挂起五者互斥；TRON 站点授权独立存 `web3_wallet_tron_site_sessions_v1`；交易签名前强制 `txCheck`（`raw_data` ↔ `raw_data_hex` ↔ `txID`）并从 `raw_data_hex` 反解预览，拒绝已签名 / 非 0 权限 / `auths` / 多合约 / owner 不匹配 / 过期 / 未知合约；TVM 逐次口令解密，不缓存明文账户 |
+| BTC 本地 PSBT    | 通过             | P2-5：仅主网 P2WPKH；账户密文存 `web3_wallet_btc_accounts_bundle_v1`，按 `profileId` 隔离；预览与签名均要求全部输入属于所选账户、每个输入带 `witnessUtxo`、无既有签名 / redeem / witness script、仅 `SIGHASH_ALL`、手续费为正、输入 / 输出各 ≤100；签名前再次校验并核对派生地址，逐次口令解密、不缓存；生成的 WIF 只在页面内存一次性展示，不落盘 / 不写日志；签名结果不广播 |
 | 自定义 RPC 链    | 通过             | P2-3：用户显式添加，最多 20 条；Chain ID 不可与内置链重复；RPC URL 仅 HTTPS 或 localhost / 127.0.0.1 HTTP；新增 / 修改 RPC 时校验 `eth_chainId`；DApp 的 `wallet_addEthereumChain` 不自动落库，未知链返回 4902；RPC URL 不写日志                                       |
 | 站点列表导出     | 通过             | P2-6：搜索 / 分组只读 `siteAuthSessions`；CSV 仅含 origin、公开 EVM 地址、授权范围、标签页 ID 与 ISO 过期时间，带 UTF-8 BOM 并防公式注入；不导出私钥、助记词、口令、RPC URL 或其他钱包配置                                                                             |
 | 发布引导 / 隐私  | 通过（仓库侧）   | P4-3：安装 / 升级自动打开安全与使用指南，同版本去重；`web3_wallet_onboarding_launch_v1` 只存版本号，页面不读取账户、不要求输入密钥材料；[隐私政策](../product/extension-privacy-policy.md)披露本地存储、RPC / DApp 通信、权限与删除方式。实际商店提交待公开 URL 与截图 |
@@ -64,6 +65,8 @@
 - **TRON 不提供解锁缓存**：P2-4 Stage 1 的 TVM 签名在每次审批时用 vault 口令解密，明文私钥只在单次签名调用内存在；不会进入 content script / 网页，也不写 `chrome.storage`。代价是每次签名都要输入口令。
 - **TRON 交易校验不是业务审计**：`txCheck` 只能证明 DApp 提供的 `raw_data` 与真正签名的 `raw_data_hex` / `txID` 一致；审批页只解释 9 类白名单合约的有限字段（收款方、金额、合约地址、资源等），`TriggerSmartContract` 的 calldata 业务语义仍可能超出展示范围。用户应逐笔核对，未知合约类型会被直接拒绝。
 - **TRON 站点授权独立且会修剪**：授权记录只含 origin、公开 Base58 / hex 地址、`profileId` 与授权范围，不含密钥；关闭标签、会话过期、删除档案或手动撤销时清理。它不参与 EVM 站点的搜索 / 分组 / CSV 导出。
+- **BTC 不提供解锁缓存且不广播**：P2-5 Stage 1 的 PSBT 签名在每次请求时用 vault 口令解密，明文私钥只在单次签名调用内存在，不进入 content script / 网页，也不写 `chrome.storage`。签名返回已 finalize 的 PSBT 与 raw tx，但扩展**不广播**；用户需自行通过可信节点或区块浏览器广播。DApp 注入与广播 / 代广播仍待 D-3。
+- **BTC PSBT 校验不是业务审计**：校验只能证明输入属于当前账户、脚本类型与 `SIGHASH_ALL` 等结构约束，不能解释输出地址的业务含义或链下约定；高手续费提示（>10% 或 >0.01 BTC）也不阻断签名。用户必须逐项核对输入、输出、金额与手续费。
 - **商店提交仍是外部动作**：P4-3 已在仓库内准备引导页、商品文案、隐私政策草稿与截图脚本；公开隐私政策 URL、支持链接、商店后台主体信息与截图仍须由发布者在提交前补齐，代码本身不能代替商店审核。
 - **主机权限仍较宽**：扩展为支持用户配置任意 HTTPS RPC，`host_permissions` 仍含 `https://*/*`；内容脚本注入范围由 `CONTENT_SCRIPT_MATCH_PATTERNS` 限制在本地白名单。商店审核可能要求解释，后续可评估按自定义链申请 optional host permissions。
 - **会话持久化仍是单实例文件**：`SERVER_SESSION_STORE=file` 解决重启失效，但多实例不能共用本地文件；横向扩展前需接 Redis / DB（后续）。

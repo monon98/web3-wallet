@@ -38,6 +38,9 @@ export const RUNTIME_MSG_REJECT_SEND_TRANSACTION = 'web3-wallet-reject-send-tran
 export const RUNTIME_MSG_APPROVE_TRON = 'web3-wallet-approve-tron' as const;
 export const RUNTIME_MSG_REJECT_TRON = 'web3-wallet-reject-tron' as const;
 
+/** BTC PSBT 签名（P2-5）：扩展页 → background，口令解密后签名并返回已 finalize 的 PSBT */
+export const RUNTIME_MSG_BTC_SIGN_PSBT = 'web3-wallet-btc-sign-psbt' as const;
+
 /** 审批弹窗 / 侧栏 ↔ background：读取账户解锁状态、手动锁定全部（P2-2） */
 export const RUNTIME_MSG_GET_UNLOCK_STATUS = 'web3-wallet-get-unlock-status' as const;
 export const RUNTIME_MSG_LOCK_UNLOCKED_ACCOUNTS = 'web3-wallet-lock-unlocked-accounts' as const;
