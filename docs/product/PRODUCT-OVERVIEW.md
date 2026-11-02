@@ -96,7 +96,7 @@
 | B3 Web        | 连接扩展、SIWE、服务端联调、多链 UI、批量查询页                 |
 | B4 服务端     | Auth、ChainGateway、tx 广播、批量 API、可选 DB                  |
 | B5 合约       | Foundry、ABI/地址进 shared；不含 BTC                            |
-| B6 质量与上架 | E2E（Web 关键路径已完成，扩展待补）、安全自检、上架物料         |
+| B6 质量与上架 | E2E（Web 已完成；扩展 E2E-1～4 已通过，CI / 手工回归待补）、安全自检、上架物料 |
 
 ---
 

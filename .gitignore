@@ -15,5 +15,6 @@ packages/contracts/lib/
 
 # Playwright
 test-results/
+test-results-extension/
 playwright-report/
 blob-report/

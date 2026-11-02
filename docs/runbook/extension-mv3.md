@@ -98,3 +98,20 @@
   1. **结束**本机所有 **`plasmo dev` / `pnpm dev:extension`**（及占用该目录的 Node 进程），否则 Windows 上删除 `.plasmo` 可能报 **`EBUSY … data.mdb`**。
   2. 删除 **`apps/extension/.plasmo`**；必要时再删 **`apps/extension/node_modules/.cache`** 后重跑 **`pnpm --filter web3-wallet build`**（或根目录 **`pnpm build:extension`**）。
   3. **不要**为消错单独恢复已删除的 `tabs` 侧 helpers 文件（会回到拆块 / `viem` 子 chunk 问题）；以清缓存为准。
+
+## Playwright 加载 MV3 扩展（P4-1 扩展 E2E）
+
+- **现象（2026-11）**：
+  - headless 模式启动后 `context.waitForEvent('serviceworker')` 超时，拿不到扩展 Service Worker；
+  - 扩展页虽能打开，但本地 DApp 页没有 `window.ethereum`，连接请求无响应；
+  - 测试结束 `server.close()` 一直挂起；
+  - Playwright 报 `strict mode violation`，`getByRole('button', { name: 'sign' })` 同时命中 `sign` 与 `signTransaction`。
+- **根因与处理**：
+  1. **扩展只能 headed 加载**：Playwright 的 Chromium headless 不加载 MV3 扩展。用 `chromium.launchPersistentContext(userDataDir, { headless: false, args: ['--disable-extensions-except=…', '--load-extension=…'] })`；Linux CI 需 `xvfb-run`，不能用 headless 替代。
+  2. **扩展 ID 从 Service Worker 读取**：`context.serviceWorkers()[0]` 或 `waitForEvent('serviceworker')` 后取 `new URL(worker.url()).host`；不要硬编码。每个用例用独立临时 `userDataDir`，避免安装引导与 vault 状态串扰。
+  3. **本地 DApp 必须命中内容脚本白名单**：测试页监听 `127.0.0.1`（`http://127.0.0.1/*` 在 [`contentScriptWhitelist.ts`](../../apps/extension/src/extension/utils/extension/contentScriptWhitelist.ts) 中）；端口任意。页面加载后先等待 `window.ethereum` 出现，再触发 `eth_requestAccounts`。
+  4. **审批页是独立窗口**：用 `context.waitForEvent('page', { predicate: page => page.url().includes('/tabs/siteConnect.html') })` 捕获；`personal_sign` / `eth_signTransaction` 对应 `signPersonal.html` / `signSendTransaction.html`。账户在 TTL 内已解锁时没有口令输入，按钮文案也会随 RPC 变化（`确认签名` / `确认发送`），断言前先判断目标控件是否存在。
+  5. **HTTP server 关闭**：Chromium keep-alive 连接会让 `server.close()` 一直等待；关闭时同时调用 `server.closeAllConnections()`（见 [`dappServer.ts`](../../packages/e2e/support/dappServer.ts)）。
+  6. **选择器精确匹配**：`sign` 会匹配 `signTransaction`，地址同时出现在摘要与预览中；用 `exact: true` 或 `to: <地址>` 文本限定，避免 strict mode violation。
+  7. **构建前置**：扩展 E2E 的 global setup 先执行 `pnpm build:shared && pnpm --filter web3-wallet build`；本地复用已构建产物可设 `E2E_EXTENSION_SKIP_BUILD=1`。
+- **验证**：`pnpm test:e2e:extension` 当前 3 项通过（安装引导、加密导入持久化、DApp 连接 + `personal_sign` + `eth_signTransaction`）。测试只使用公开 Hardhat 测试账户与本地页面，不访问真实链、商店或第三方 API，也不广播交易。

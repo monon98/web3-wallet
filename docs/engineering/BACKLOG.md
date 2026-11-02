@@ -6,13 +6,13 @@
 >
 > **事实来源**：[TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) §5 / §8 / §9 / §10、各 `docs/product/prd-*.md`。
 >
-> **最后更新**：2026-10-31
+> **最后更新**：2026-11-02
 
 ## 执行顺序
 
 `P0（已完成）→ P1（已完成）→ P2 → P3 → P4`
 
-P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭环；P1 已把余额查询从联调能力升级为统一 API + 按链独立页面；P4-2 已完成首轮安全自检（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计清零）；P4-5 已完成 HttpOnly Cookie + CSRF + 文件持久化；P2-2 已完成会话级解锁 / 自动锁定；P2-3 已完成自定义 RPC 链；P2-6 已完成已连接站点搜索 / 分组 / 导出；P4-3 已完成安装 / 升级安全引导与商店物料，实际商店提交待发布账号；P4-4 已完成 Prometheus 指标与上游可用性 / 限流观测，多实例共享限流 / 缓存 / 会话仍待 Redis / DB；P4-1 已完成 Web 关键路径 E2E（Playwright + 真实 Fastify + 假上游），扩展 E2E 已暂停并登记为 TODO；P2 / P3 其余项仍依赖产品范围与合约主线决策。
+P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭环；P1 已把余额查询从联调能力升级为统一 API + 按链独立页面；P4-2 已完成首轮安全自检（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计清零）；P4-5 已完成 HttpOnly Cookie + CSRF + 文件持久化；P2-2 已完成会话级解锁 / 自动锁定；P2-3 已完成自定义 RPC 链；P2-6 已完成已连接站点搜索 / 分组 / 导出；P4-3 已完成安装 / 升级安全引导与商店物料，实际商店提交待发布账号；P4-4 已完成 Prometheus 指标与上游可用性 / 限流观测，多实例共享限流 / 缓存 / 会话仍待 Redis / DB；P4-1 已完成 Web 关键路径 E2E（Playwright + 真实 Fastify + 假上游），扩展 E2E 已恢复并完成 E2E-1～E2E-4（加载构建产物、加密导入、DApp 连接、personal_sign / eth_signTransaction 本地签名），CI（xvfb）与手工回归仍待补；P2 / P3 其余项仍依赖产品范围与合约主线决策。
 
 ---
 
@@ -45,7 +45,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 
 > **本轮执行记录（2026-10-22）**：P1-1 ~ P1-4 已落地。验证方式：`@plugin/shared` 重建；server `typecheck` / `lint` / `test`（9 项集成测试）；web `typecheck` / `lint` / `next build`；浏览器手工验证 `/balances` 入口及 `/balances/evm`、`/balances/tron`、`/balances/btc` 三张独立页（单链查询、取消、分页、CSV、空态 / 部分失败与 ERC-20 不可达提示；本地 Etherscan 网络不可达时 EVM 原生余额仍正常返回）。
 >
-> **仍存边界**：ERC-20 仍**只依赖 Etherscan**，无备用索引器；缓存 / 限流为**进程内存**，多实例需 Redis 等共享实现；Web 端 E2E 已由 P4-1 Web 阶段落地（`packages/e2e`），扩展 E2E 与真实链上大批量回归仍归 P4-1 / 后续。
+> **仍存边界**：ERC-20 仍**只依赖 Etherscan**，无备用索引器；缓存 / 限流为**进程内存**，多实例需 Redis 等共享实现；Web 端 E2E 已由 P4-1 Web 阶段落地（`packages/e2e`），扩展 E2E 阶段 1 已恢复（E2E-1～E2E-4 通过），真实链上大批量回归仍归 P4-1 / 后续。
 
 ---
 
@@ -110,7 +110,7 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 
 | ID   | 事项                                              | 状态 | 验收口径                                                                                             |
 | ---- | ------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------- |
-| P4-1 | Web / 扩展 E2E                                    | [~]  | 覆盖登录、签名、广播、余额查询关键路径；CI 可运行（Web 阶段已完成；扩展阶段已暂停，任务见下方 TODO） |
+| P4-1 | Web / 扩展 E2E                                    | [~]  | 覆盖登录、签名、广播、余额查询关键路径；CI 可运行（Web 阶段已完成；扩展 E2E-1～4 已通过，CI 与手工回归待补） |
 | P4-2 | 安全自检清单                                      | [x]  | 密钥边界、日志脱敏、CORS、CSRF、会话 / 限流、依赖审计逐项通过；清单见 [security.md](./security.md)   |
 | P4-3 | 商店物料与首次运行引导                            | [x]  | 商店页、隐私说明、备份与安全提示、安装 / 升级引导（仓库侧完成；实际提交待发布账号）                  |
 | P4-4 | 监控与运维                                        | [x]  | 错误率、上游限流、RPC / Etherscan / TronGrid / Esplora 可用性可观测（进程内指标；多实例共享待后续）  |
@@ -122,16 +122,18 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 >
 > **P4-4 执行记录（2026-10-25）**：新增 `GET /metrics`（Prometheus text format），仅在配置 `SERVER_METRICS_TOKEN` 时启用，要求 `Authorization: Bearer <token>`（常量时间比较）；未配置返回 404。指标覆盖 HTTP 请求 / 4xx / 5xx / 耗时、本地 auth / 余额限流拒绝，以及 RPC / Etherscan / TronGrid / Esplora 的成功 / 失败 / 上游限流 / 最近成败时间戳 / Etherscan 冷却剩余时间；标签只含路由模板、方法、状态码与上游名，不含地址、URL、API Key 或请求体。实现见 `src/observability/metrics.ts`、`prometheusText.ts`、`src/routes/metrics.ts`；HTTP 采集在 `app.ts` 的 `onResponse`，上游封装覆盖 `rpcForward` / `etherscanV2` / `tronGrid` / `esplora` / `balanceReaderQuery`。验证：server `typecheck` / `lint` / `test`（23 项）。**边界**：指标为进程内存、单实例；多实例共享限流 / 缓存 / 会话仍需 Redis / DB，告警规则与仪表盘由部署侧配置。
 >
-> **P4-1 执行记录（2026-10-28，Web 阶段）**：新增 `packages/e2e`（`@plugin/e2e`），Playwright 启动三个本地进程——Next dev（`127.0.0.1:3100`）、真实 Fastify（`127.0.0.1:8788`）与假上游（`127.0.0.1:8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora）。`support/mockWallet.ts` 注入 EIP-6963 / EIP-1193 mock provider，页面只转发请求，签名在 Node 侧用公开 Hardhat 测试账户完成。用例覆盖 `/account` 连接 → challenge → `personal_sign` → HttpOnly Cookie 会话 → `eth_signTransaction` → 服务端广播 → 刷新恢复会话，以及 EVM 原生 + ERC-20、Tron TRX + TRC-20、BTC 已确认余额。余额用例先等待客户端「服务状态」探测完成再输入，规避 hydration 前填写受控 textarea 的竞态。根命令 `pnpm test:e2e`；CI 新增独立 `e2e` job（安装 Chromium 后执行）。验证：`@plugin/e2e` `typecheck` / `lint`、4 项 E2E 连续两次通过。**扩展 E2E 尚未实现**（需加载构建产物、钱包初始化与审批页交互），故 P4-1 保持进行中；扩展阶段已暂停，按下方 TODO 恢复。
-
-> **P4-1 后续 TODO（扩展 E2E，暂停）**：Web 阶段已交付，扩展阶段暂不排期。恢复时按下列任务推进，完成一项勾选一项。
+> **P4-1 执行记录（2026-10-28，Web 阶段）**：新增 `packages/e2e`（`@plugin/e2e`），Playwright 启动三个本地进程——Next dev（`127.0.0.1:3100`）、真实 Fastify（`127.0.0.1:8788`）与假上游（`127.0.0.1:8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora）。`support/mockWallet.ts` 注入 EIP-6963 / EIP-1193 mock provider，页面只转发请求，签名在 Node 侧用公开 Hardhat 测试账户完成。用例覆盖 `/account` 连接 → challenge → `personal_sign` → HttpOnly Cookie 会话 → `eth_signTransaction` → 服务端广播 → 刷新恢复会话，以及 EVM 原生 + ERC-20、Tron TRX + TRC-20、BTC 已确认余额。余额用例先等待客户端「服务状态」探测完成再输入，规避 hydration 前填写受控 textarea 的竞态。根命令 `pnpm test:e2e`；CI 新增独立 `e2e` job（安装 Chromium 后执行）。验证：`@plugin/e2e` `typecheck` / `lint`、4 项 E2E 连续两次通过。
 >
-> - [ ] **E2E-1 测试夹具**：用 Playwright `launchPersistentContext` 加载 `plasmo build` 产物，固定扩展 ID / 用户数据目录，并断言 Service Worker 就绪。
-> - [ ] **E2E-2 钱包初始化**：在全新 profile 中创建钱包、确认备份、设置本地口令并解锁；只使用公开测试助记词（如 Hardhat 默认账户），日志与截图不得出现助记词 / 私钥。
-> - [ ] **E2E-3 DApp 连接**：从 Web `/wallet` 或 `/account` 触发 `eth_requestAccounts`，在扩展审批页完成连接并断言 `eth_accounts`。
-> - [ ] **E2E-4 签名与广播**：覆盖 `personal_sign` / `eth_signTransaction` 审批，校验签名结果与服务端广播（复用现有假上游）。
-> - [ ] **E2E-5 CI 集成**：确定 Linux Chromium 加载 MV3 扩展的运行方式（headless / xvfb）、构建缓存、失败截图与 trace，并与 Web E2E 分 job 或分步执行。
-> - [ ] **E2E-6 文档与回归**：更新 `extension.md`、`web.md`、`security.md` 与对应 runbook，记录运行命令、已知限制与手工回归清单。
+> **P4-1 执行记录（2026-11-02，扩展阶段 1）**：恢复扩展 E2E，新增独立配置 [`packages/e2e/playwright.extension.config.ts`](../../packages/e2e/playwright.extension.config.ts) 与 `tests-extension/`，Playwright 以 `launchPersistentContext` + `--load-extension` 加载 `apps/extension/build/chrome-mv3-prod`；每个用例独立临时用户目录，扩展 ID 从 Service Worker URL 获取。`support/buildExtension.ts` 在全局 setup 先构建 `@plugin/shared` 与扩展，本地调试可设 `E2E_EXTENSION_SKIP_BUILD=1` 复用产物。E2E-1 断言安装引导页自动打开；E2E-2 用公开 Hardhat 测试私钥导入账户，断言加密字段存在、明文私钥 / 口令不落盘且刷新后持久化；E2E-3 / E2E-4 用 `127.0.0.1` 本地 DApp 页完成连接审批、`personal_sign`（viem `verifyMessage`）与 `eth_signTransaction`（viem 解析已签名 RLP、校验 chainId / nonce / to / value / gas / gasPrice 并恢复签名地址），不访问真实链、不广播交易。根命令 `pnpm test:e2e:extension`；验证：`@plugin/e2e` `typecheck` / `lint`、3 项扩展 E2E 通过。**已知限制**：扩展仅在 **headed** Chromium 加载，Linux CI 需 xvfb；E2E-5 CI 集成与 E2E-6 手工回归仍待补。
+
+> **P4-1 后续 TODO（扩展 E2E）**：Web 阶段已交付，扩展阶段 1（E2E-1～E2E-4）已完成；剩余项按下列任务推进，完成一项勾选一项。
+>
+> - [x] **E2E-1 测试夹具**：用 Playwright `launchPersistentContext` 加载 `plasmo build` 产物，每个用例独立临时用户目录，从 Service Worker URL 读取扩展 ID 并断言就绪。
+> - [x] **E2E-2 钱包初始化**：在全新 profile 中导入**公开 Hardhat 测试私钥**（扩展尚无引导式助记词创建流程），断言加密字段存在、明文私钥 / 口令不落盘且刷新后持久化。
+> - [x] **E2E-3 DApp 连接**：页面由本地 `127.0.0.1` HTTP server 提供（未依赖 Web `/wallet`），触发 `eth_requestAccounts`，在扩展审批页完成连接并断言 `eth_accounts`。
+> - [x] **E2E-4 签名与交易**：覆盖 `personal_sign` / `eth_signTransaction` 审批；签名结果在 Node 侧用 viem 验证，扩展 E2E **不广播**，服务端广播由 Web E2E 覆盖。
+> - [ ] **E2E-5 CI 集成**：确定 Linux Chromium 加载 MV3 扩展的运行方式（**headed + xvfb**，headless 无法加载）、构建缓存、失败截图与 trace，并与 Web E2E 分 job 或分步执行。
+> - [~] **E2E-6 文档与回归**：已更新 `extension.md`、`web.md`、`security.md`、根 `README`、`docs/README` 与 [runbook · extension-mv3.md](../runbook/extension-mv3.md)；**手工回归清单尚未执行**。
 
 ---
 

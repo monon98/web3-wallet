@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Web 关键路径 Playwright E2E（真实 Fastify + 本地假上游）",
+  "description": "Web / 扩展关键路径 Playwright E2E（真实 Fastify + 本地假上游 / 真实 MV3 构建产物）",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
+    "test:extension": "playwright test --config playwright.extension.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },

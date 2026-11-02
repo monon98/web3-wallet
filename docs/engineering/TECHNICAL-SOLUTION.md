@@ -78,6 +78,9 @@
 - **0.64** · 2026-10-28
   CI 工具链修正：`pnpm/action-setup@v4` 不再在 workflow 中重复指定 `version: 9`，统一读取根 `package.json` 的 `packageManager: pnpm@9.15.4`，修复 `Multiple versions of pnpm specified` / `ERR_PNPM_BAD_PM_VERSION`；[ci.yml](../../.github/workflows/ci.yml) 与 [extension-store-submit.yml](../../.github/workflows/extension-store-submit.yml) 同步。§10 与 [toolchain-and-repo.md](../runbook/toolchain-and-repo.md) 同步。
 
+- **0.68** · 2026-11-02
+  P4-1 扩展 E2E 阶段 1：新增 [`packages/e2e/playwright.extension.config.ts`](../../packages/e2e/playwright.extension.config.ts) 与 `tests-extension/`，Playwright 以 `launchPersistentContext` + `--load-extension` 加载 [`apps/extension/build/chrome-mv3-prod`](../../apps/extension/build/chrome-mv3-prod)（扩展仅在 **headed** Chromium 加载；每个用例独立临时用户目录，扩展 ID 从 Service Worker URL 读取）。全局 setup [buildExtension.ts](../../packages/e2e/support/buildExtension.ts) 先构建 `@plugin/shared` 与扩展，可用 `E2E_EXTENSION_SKIP_BUILD=1` 复用产物。覆盖安装引导（E2E-1）、公开 Hardhat 测试私钥导入 / 加密存储 / 刷新持久化（E2E-2）、本地 `127.0.0.1` DApp 连接（E2E-3）、`personal_sign` 与 `eth_signTransaction` 审批（E2E-4）；`personal_sign` 用 viem `verifyMessage` 验证，`eth_signTransaction` 用 viem 解析已签名 RLP 并恢复签名地址，**不广播、不访问真实链 / 第三方 API**。根命令 `pnpm test:e2e:extension`，3 项通过。**未做**：Linux CI xvfb 集成（E2E-5）与扩展手工回归清单（E2E-6）；服务端广播仍由 Web E2E 覆盖。§8、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[web.md](./web.md)、[security.md](./security.md)、[README.md](../../README.md) 及 runbook 同步。
+
 - **0.67** · 2026-10-31
   P2-5 BTC 钱包与本地 PSBT 签名（Stage 1）：新增 `chrome.storage.local['web3_wallet_btc_accounts_bundle_v1']`，仅支持**主网 P2WPKH**（`bc1q…`），支持压缩 WIF / 64 位十六进制私钥导入与本地生成（生成的 WIF 只在内存中一次性展示）。新增 [types/btc.ts](../../apps/extension/src/extension/types/btc.ts)、[btcWallet.ts](../../apps/extension/src/extension/web3/btc/btcWallet.ts) / [btcPsbt.ts](../../apps/extension/src/extension/web3/btc/btcPsbt.ts)、[btcRecord.ts](../../apps/extension/src/extension/utils/vault/btcRecord.ts) / [btcSigning.ts](../../apps/extension/src/extension/utils/vault/btcSigning.ts)、[btcPsbtSigning.ts](../../apps/extension/src/extension/utils/btc/btcPsbtSigning.ts) 与 [btcAccounts.tsx](../../apps/extension/src/tabs/btcAccounts.tsx)。PSBT 预览与签名要求全部输入属于所选账户、每个输入带 `witnessUtxo`、无既有签名 / redeem / witness script、仅 `SIGHASH_ALL`、手续费为正且输入 / 输出各 ≤100；手续费超过输入 10% 或 0.01 BTC 时提示复核但不阻断。签名经 `RUNTIME_MSG_BTC_SIGN_PSBT` 在 background **逐次口令解密**，返回已 finalize 的 PSBT / raw tx / txid，**不广播、不做 DApp 注入、不做 BTC 解锁缓存**。删除档案同时清理其 BTC 账户。§4.1、§6、§9、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[security.md](./security.md)、[prd-extension.md](../product/prd-extension.md)、[PRODUCT-OVERVIEW.md](../product/PRODUCT-OVERVIEW.md) 及商店物料同步。
 
@@ -579,7 +582,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 ### 阶段 5：质量与发布（持续）
 
-- E2E（Web 关键路径已完成 P4-1 Web 阶段，扩展阶段已暂停并登记为 TODO）、商店实际提交与运维监控；安全自检首轮已完成（[security.md](./security.md)），Cookie / CSRF / 文件持久化已由 P4-5 落地，安装 / 升级引导与商店物料已由 P4-3 落地（实际提交待发布账号），Prometheus 指标已由 P4-4 落地；Web CSP 与多实例共享限流 / 缓存 / 会话仍待补
+- E2E（Web 关键路径已完成 P4-1 Web 阶段，扩展阶段 1 的 E2E-1～E2E-4 已通过；Linux CI / xvfb 与手工回归仍待补）、商店实际提交与运维监控；安全自检首轮已完成（[security.md](./security.md)），Cookie / CSRF / 文件持久化已由 P4-5 落地，安装 / 升级引导与商店物料已由 P4-3 落地（实际提交待发布账号），Prometheus 指标已由 P4-4 落地；Web CSP 与多实例共享限流 / 缓存 / 会话仍待补
 
 **依赖顺序**：阶段 0 → 阶段 1 →（阶段 4 最小合约 + 阶段 3 读链可并行）→ 阶段 2 全链路 → 迭代扩展。
 
@@ -635,7 +638,9 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 **Auth 与 tx 广播已具备 MVP，统一余额查询已完成 P1 产品化，P4-2 安全自检、P4-5 会话安全生产化、P4-3 安装 / 升级引导及商店物料、P4-4 运维指标已完成**（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计 0 漏洞、HttpOnly Cookie + CSRF + 文件持久化、安全引导与上架文案、Prometheus 指标）；业务 API、多实例共享限流 / 缓存 / 会话、实际商店提交与 Web CSP 仍待迭代（见 [BACKLOG.md](./BACKLOG.md) P4-1 / P4-3 发布项 / 后续与 [security.md](./security.md)）。
 
-**Web E2E（P4-1 Web 阶段）**：[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）使用 Playwright 启动 Next dev（`127.0.0.1:3100`）、真实 Fastify（`8788`）与本地假上游（`8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora），覆盖 `/account` 登录 / 签名 / 广播与 `/balances/{evm,tron,btc}` 余额查询；mock 钱包只转发 EIP-1193 请求，签名在 Node 侧用公开测试账户完成，不访问真实链或第三方 API。根命令 `pnpm test:e2e`，CI 独立 `e2e` job；扩展 E2E 已暂停，任务清单见 [BACKLOG.md](./BACKLOG.md) 的 P4-1 后续 TODO。
+**Web E2E（P4-1 Web 阶段）**：[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）使用 Playwright 启动 Next dev（`127.0.0.1:3100`）、真实 Fastify（`8788`）与本地假上游（`8799`，EVM JSON-RPC / Etherscan / TronGrid / Esplora），覆盖 `/account` 登录 / 签名 / 广播与 `/balances/{evm,tron,btc}` 余额查询；mock 钱包只转发 EIP-1193 请求，签名在 Node 侧用公开测试账户完成，不访问真实链或第三方 API。根命令 `pnpm test:e2e`，CI 独立 `e2e` job。
+
+**扩展 E2E（P4-1 扩展阶段 1）**：同一包内以 [playwright.extension.config.ts](../../packages/e2e/playwright.extension.config.ts) 加载 [`apps/extension/build/chrome-mv3-prod`](../../apps/extension/build/chrome-mv3-prod)，覆盖安装引导、公开 Hardhat 测试私钥导入 / 加密存储 / 刷新持久化、本地 `127.0.0.1` DApp 连接、`personal_sign` 与 `eth_signTransaction` 审批；签名由 Node 侧 viem 验证，**只签名不广播、不访问真实链 / 第三方 API**。根命令 `pnpm test:e2e:extension`，3 项通过。扩展仅在 **headed** Chromium 加载，Linux CI（xvfb）与手工回归仍待补（E2E-5 / E2E-6）。
 
 ### 合约
 
@@ -647,4 +652,4 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 ### 根目录
 
-[package.json](../../package.json) monorepo 根（pnpm workspace，`packageManager` 为 pnpm 版本唯一来源，CI workflow 不重复指定版本）；[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）为 Web 关键路径 Playwright E2E。
+[package.json](../../package.json) monorepo 根（pnpm workspace，`packageManager` 为 pnpm 版本唯一来源，CI workflow 不重复指定版本）；[`packages/e2e`](../../packages/e2e/)（`@plugin/e2e`）为 Web / 扩展关键路径 Playwright E2E。

@@ -29,9 +29,10 @@ pnpm dev:extension
 pnpm dev:web
 pnpm dev:server
 pnpm test:e2e
+pnpm test:e2e:extension
 ```
 
-Web E2E（Playwright）首次运行需安装 Chromium：`pnpm --filter @plugin/e2e exec playwright install chromium`。测试自动启动 Next dev、真实 Fastify 与本地假上游，不访问真实链或第三方 API；当前覆盖 Web 关键路径，扩展 E2E 已暂停（任务见 [BACKLOG](docs/engineering/BACKLOG.md)）。
+Web E2E（Playwright）首次运行需安装 Chromium：`pnpm --filter @plugin/e2e exec playwright install chromium`。`pnpm test:e2e` 自动启动 Next dev、真实 Fastify 与本地假上游，不访问真实链或第三方 API；`pnpm test:e2e:extension` 加载真实 MV3 构建产物，覆盖安装引导、公开测试私钥导入、本地 DApp 连接与 `personal_sign` / `eth_signTransaction` 本地签名（扩展仅能在 headed Chromium 加载，Linux CI 需 xvfb）。详见 [BACKLOG](docs/engineering/BACKLOG.md) P4-1 与 [extension.md](docs/engineering/extension.md)「扩展 E2E」。
 
 合约（在已安装 Foundry 的前提下）：
 

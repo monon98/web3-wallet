@@ -161,6 +161,17 @@ Plasmo 文档中 **`url:`** 用于拿到扩展内某**资源**的 URL（文档�
 - **签名**：扩展页通过 `RUNTIME_MSG_BTC_SIGN_PSBT` 把地址、PSBT 与口令交给 background；[`btcSigning.ts`](../../apps/extension/src/extension/utils/vault/btcSigning.ts) 用口令解密并校验派生地址一致，[`btcPsbtSigning.ts`](../../apps/extension/src/extension/utils/btc/btcPsbtSigning.ts) 再次执行同一套校验后签名并 finalize。返回 `signedPsbtBase64` / `txHex` / `txid` / 手续费与输入输出数量，**不广播**；每次签名都要求口令，不做 BTC 解锁缓存。
 - **日志边界**：只记录 `panel_action`（如 `btc_import_private_key_ok` / `btc_generate_account_ok` / `btc_psbt_preview_ok` / `btc_psbt_sign_ok`）与 `btc_vault_bundle_coerce`（仅非法记录数量）；不记录 WIF、私钥、口令、PSBT 原文或输出地址明细。
 
+### 扩展 E2E（P4-1 阶段 1）
+
+- **配置与用例**：[`packages/e2e/playwright.extension.config.ts`](../../packages/e2e/playwright.extension.config.ts) + `packages/e2e/tests-extension/`；与 Web E2E 分开运行，不启动 Next / Fastify / 假上游。
+- **构建**：全局 setup [`buildExtension.ts`](../../packages/e2e/support/buildExtension.ts) 先执行 `pnpm build:shared && pnpm --filter web3-wallet build`，加载 `apps/extension/build/chrome-mv3-prod`；本地调试可设 `E2E_EXTENSION_SKIP_BUILD=1` 复用现有产物。
+- **夹具**：[`extensionWallet.ts`](../../packages/e2e/support/extensionWallet.ts) 用 `chromium.launchPersistentContext` + `--load-extension` 启动 **headed** Chromium（Playwright 当前无法在 headless 中加载 MV3 扩展；Linux CI 需 xvfb），每个用例独立临时用户目录；从 Service Worker URL 读取扩展 ID，并提供 `openPage()` / `importEvmTestAccount()`。
+- **用例**：E2E-1 安装引导自动打开；E2E-2 公开 Hardhat 测试私钥导入，断言 `cipherB64` / `saltB64` / `ivB64` 存在、明文私钥与口令不落盘、刷新后持久化；E2E-3 / E2E-4 通过 [`dappServer.ts`](../../packages/e2e/support/dappServer.ts) 在 `127.0.0.1` 提供本地 DApp 页，完成 `eth_requestAccounts` → `personal_sign` → `eth_signTransaction` 审批；签名用 viem `verifyMessage` / `parseTransaction` / `recoverTransactionAddress` 验证，**不广播**。
+- **测试数据**：只使用公开 Hardhat 测试账户 #1 与固定测试口令；不访问真实链、扩展商店或第三方 API，日志 / 截图不得出现真实密钥材料。
+- **运行**：`pnpm test:e2e:extension`（首次先 `pnpm --filter @plugin/e2e exec playwright install chromium`）；当前 3 项通过。CI 集成（Linux + xvfb）与手工回归清单仍待 E2E-5 / E2E-6。
+- **已知限制**：扩展仅能 headed 加载；测试页须命中 `CONTENT_SCRIPT_MATCH_PATTERNS`（当前 localhost / 127.0.0.1）；本地 DApp 与 Web `/wallet` 不同，未覆盖真实站点域名注入。
+- **手工回归清单（待执行）**：安装 / 升级引导、私钥 / 助记词导入、锁定后重新输入口令、DApp 连接与撤销、`personal_sign` / EIP-712 / `eth_signTransaction` 确认与拒绝、TRON / BTC 账户操作、Service Worker 休眠后重新解锁。自动化通过不等价于手工验收。
+
 ### 相关代码入口
 
 - **Background 枢纽**：[ `background.ts` ](../../apps/extension/src/background.ts)
