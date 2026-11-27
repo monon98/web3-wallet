@@ -34,6 +34,7 @@
 - [engineering/evm-batch-balances.md](./engineering/evm-batch-balances.md) — EVM 多地址原生币/代币批量查询（Multicall、Etherscan、本仓对照）。
 - [engineering/shared.md](./engineering/shared.md) — 子项目：`packages/shared`。
 - [engineering/contracts.md](./engineering/contracts.md) — 子项目：`packages/contracts`。
+- [engineering/wsl-foundry.md](./engineering/wsl-foundry.md) — **Agent 通过 WSL 调用 Linux 侧 Foundry**（前置 PATH 配置、调用方式、故障速查）。
 
 ---
 

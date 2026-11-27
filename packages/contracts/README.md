@@ -14,6 +14,11 @@
 
 安装 [Foundry](https://book.getfoundry.sh/getting-started/installation)。
 
+> **Windows + WSL 环境**：本机 Foundry 装在 WSL（Ubuntu）内，Windows 侧没有 `forge`。
+> Agent / 脚本调用须经 WSL 的**登录 shell**（`bash -lc`），并使用 WSL 路径
+> `/mnt/d/Code/web3-wallet/packages/contracts`。
+> 完整前置配置、调用方式与故障速查见 [docs/engineering/wsl-foundry.md](../../docs/engineering/wsl-foundry.md)。
+
 首次克隆后若缺少 `lib/forge-std`：
 
 ```bash

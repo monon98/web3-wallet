@@ -24,6 +24,7 @@
 - 扩展：在仓库根目录执行 `pnpm dev:extension` / `pnpm build:extension` / `pnpm --filter web3-wallet lint`，或进入 `apps/extension` 后执行同目录 [package.json](apps/extension/package.json) 中的 `pnpm dev` / `pnpm build` / `pnpm lint`。
 - Web：`pnpm dev:web`（或 `pnpm --filter @plugin/web dev`）。
 - 服务端：`pnpm dev:server`（或 `pnpm --filter @plugin/server dev`）。
+- 合约（Foundry）：本机 Foundry 装在 **WSL（Ubuntu）** 内，Windows 侧无 `forge`；经 WSL 调用须用**登录 shell**（`bash -lc`）、WSL 路径（`/mnt/d/Code/web3-wallet/packages/contracts`），并指定发行版 `Ubuntu`（默认发行版为 `docker-desktop`）。完整方式与故障速查见 **[docs/engineering/wsl-foundry.md](docs/engineering/wsl-foundry.md)**。
 
 ## 类型出口约定（全仓）
 

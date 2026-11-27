@@ -18,6 +18,18 @@
 - **不要在 PowerShell 下用 `&&` 串联命令**；改为两条命令分别执行，或用 `;`（若允许）。
 - **Prettier/CRLF 类 lint**：优先用 `pnpm --filter <pkg> exec eslint . --fix` 统一修复，再复跑 lint。
 
+## 合约（Foundry）经 WSL 调用
+
+本机 Foundry 装在 **WSL（Ubuntu）** 内，Windows 侧**没有** `forge`。Agent 执行 `forge build` / `forge test` 时：
+
+- **必须用登录 shell**：`bash -lc '…'` / `bash --login -c '…'`。非交互 shell 不读 `~/.bashrc`，会 `command not found`。
+- **必须用 WSL 路径**：`/mnt/d/Code/web3-wallet/packages/contracts`（非 `D:\…`）。
+- **必须指定发行版** `Ubuntu`（本机默认发行版为 `docker-desktop`）。
+- **复杂命令写成 `.sh` 脚本再执行**：PowerShell → `wsl.exe` → bash 的多层引号转义极易出错；优先用直连发行版的 `wsl` 工具。
+- **调用前清除 `*proxy*` 环境变量**：WSL NAT 模式不支持 localhost 代理，否则每次都告警。
+
+完整说明与故障速查见 [docs/engineering/wsl-foundry.md](../../docs/engineering/wsl-foundry.md)；相关排障条目见 [docs/runbook/ci-contracts.md](../../docs/runbook/ci-contracts.md)。
+
 ## 校验闭环（每个阶段都要能站住）
 
 - **改完关键模块就校验**：优先在目标子项目内跑 `lint` + `typecheck`（例如扩展：`--filter web3-wallet`；UI 包：`--filter @plugin/ui`）。

@@ -44,6 +44,9 @@ forge test
 
 首次克隆后若 `packages/contracts/lib` 为空，需执行上面的 `forge install` 拉取 `forge-std`。
 
+> **Windows + WSL**：本机 Foundry 安装在 WSL（Ubuntu）内，Windows 侧无 `forge`；经 WSL 调用请使用登录 shell
+> （`bash -lc`）与 WSL 路径。详见 [docs/engineering/wsl-foundry.md](docs/engineering/wsl-foundry.md)。
+
 ## 环境变量
 
 参见根目录 [.env.example](.env.example)。
