@@ -80,7 +80,9 @@ jobs:
 
       - name: Install forge-std
         working-directory: packages/contracts
-        run: forge install --no-commit foundry-rs/forge-std
+        # 版本须与 packages/contracts/foundry.lock 一致：`forge install` **不带版本号**时
+        # 会忽略 lock、拉取最新 tag 并改写 lock，导致锁定失效。
+        run: forge install --no-commit foundry-rs/forge-std@v1.17.0
 
       - name: Forge test
         working-directory: packages/contracts

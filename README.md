@@ -38,11 +38,12 @@ Web E2E（Playwright）首次运行需安装 Chromium：`pnpm --filter @plugin/e
 
 ```bash
 cd packages/contracts
-forge install --no-commit foundry-rs/forge-std
+forge install --no-commit foundry-rs/forge-std@v1.17.0
 forge test
 ```
 
 首次克隆后若 `packages/contracts/lib` 为空，需执行上面的 `forge install` 拉取 `forge-std`。
+版本号须与 [packages/contracts/foundry.lock](packages/contracts/foundry.lock) 一致——`forge install` **不带版本号**时会忽略 lock、拉取最新 tag 并改写 lock，导致锁定失效。
 
 > **Windows + WSL**：本机 Foundry 安装在 WSL（Ubuntu）内，Windows 侧无 `forge`；经 WSL 调用请使用登录 shell
 > （`bash -lc`）与 WSL 路径。详见 [docs/engineering/wsl-foundry.md](docs/engineering/wsl-foundry.md)。

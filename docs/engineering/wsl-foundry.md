@@ -129,7 +129,8 @@ bash -lc /home/lwj/task.sh
 - `packages/contracts/lib/` 同样被 `.gitignore` 忽略，其中 `forge-std` 为**未提交进 git 的本地依赖**：
   - 根目录 `.gitmodules` 声明了 `packages/contracts/lib/forge-std`，但该文件**未跟踪**（`git status` 显示 `?? .gitmodules`）。
   - 索引中没有 `mode 160000` 的 gitlink 条目，因此 `git submodule status` **遍历不到任何子模块 → 无输出且退出码 0**（不是失败）。
-  - 这意味着 `git submodule update --init --recursive` 目前**无实际作用**；换机器克隆后应改用 `forge install --no-commit foundry-rs/forge-std`（见根 [README.md](../../README.md) 与 [../runbook/ci-contracts.md](../runbook/ci-contracts.md)）。
+  - 这意味着 `git submodule update --init --recursive` 目前**无实际作用**；换机器克隆后应改用 `forge install --no-commit foundry-rs/forge-std@v1.17.0`（见根 [README.md](../../README.md) 与 [../runbook/ci-contracts.md](../runbook/ci-contracts.md)）。
+- `packages/contracts/foundry.lock` **已提交**，记录 `forge-std` 的锁定版本（`v1.17.0`）。安装依赖时须**显式指定版本**：`forge install` 不带版本号时会忽略 lock、拉取最新 tag 并改写 lock，锁定即失效（详见 [../runbook/ci-contracts.md](../runbook/ci-contracts.md)）。
 
 ## 6. 已修复：`TokenPermit` `_S_MAX` 常量溢出（曾阻塞编译）
 

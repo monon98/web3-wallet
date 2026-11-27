@@ -23,8 +23,10 @@
 
 ```bash
 cd packages/contracts
-forge install --no-commit foundry-rs/forge-std
+forge install --no-commit foundry-rs/forge-std@v1.17.0
 ```
+
+版本号须与本目录的 [foundry.lock](./foundry.lock) 一致——`forge install` **不带版本号**时会忽略 lock、拉取最新 tag 并改写 lock，导致锁定失效。
 
 ## 常用命令
 

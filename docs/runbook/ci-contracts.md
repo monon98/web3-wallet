@@ -9,7 +9,17 @@
 ## `forge-std` 缺失导致 `forge test` 失败
 
 - **现象**：克隆后 `packages/contracts/lib` 为空。
-- **处理**：在 `packages/contracts` 下执行 `forge install --no-commit foundry-rs/forge-std`（见根 [README.md](../../README.md)）。
+- **处理**：在 `packages/contracts` 下执行 `forge install --no-commit foundry-rs/forge-std@v1.17.0`（版本与 [foundry.lock](../../packages/contracts/foundry.lock) 一致，见根 [README.md](../../README.md)）。
+
+## `foundry.lock` 锁定失效：`forge install` 不带版本号会忽略 lock
+
+- **现象**：`packages/contracts/foundry.lock` 记录了 `forge-std` 的版本（如 `v1.17.0`），但 CI 或本地执行 `forge install --no-commit foundry-rs/forge-std`（**不带版本号**）后，实际装到的是**最新 tag**，且 `foundry.lock` 被**改写**——锁定形同虚设，依赖版本随时间漂移。
+- **根因**：实测（Foundry 1.8.6）——`forge install` 在**未显式指定版本**时**不读取** `foundry.lock`，直接取仓库最新 tag 并回写 lock。判别方法：把 lock 指向一个旧 tag（如 `v0.1.0`），再执行不带版本号的 `forge install`，实测装出的是 `v1.17.0` 且 lock 被覆盖。
+- **处理**：
+  1. **始终显式指定版本**：`forge install --no-commit foundry-rs/forge-std@v1.17.0`。实测该写法装出的 commit 与 lock 一致，且**不会改写** lock。
+  2. **版本号需与 `packages/contracts/foundry.lock` 保持一致**——两处改动要同步，否则 CI 装到的版本与 lock 记录不符。
+  3. CI 的 `contracts` job 已按此改为显式版本（见 [ci.yml](../../.github/workflows/ci.yml)）。
+- **注意**：`forge install` 依赖 git 仓库与 submodule，在**空目录**中会报 `git submodule exited with code 128`；测试/复现时需先 `git init` 并配置 `user.name` / `user.email`。
 
 ## Agent 调用 WSL 内的 Foundry：`forge: command not found`
 
