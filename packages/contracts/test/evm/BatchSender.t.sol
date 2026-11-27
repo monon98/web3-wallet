@@ -60,7 +60,7 @@ contract BatchSenderTest is Test {
     BatchSender internal s;
     address internal alice = address(0xA11CE);
     address internal b = address(0xB0B);
-    address internal c = address(0xCaR01);
+    address internal c = address(0xCa01);
 
     function setUp() public {
         s = new BatchSender();

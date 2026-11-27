@@ -26,9 +26,20 @@ contract MockERC20 {
     }
 }
 
+/// @dev 有代码但 `balanceOf` 必定 revert 的地址，用于覆盖 `try/catch` 的 catch 分支。
+///      注意：**不能**用无代码地址（如 `address(0x1234)`）—— solc 对无代码目标的调用会先做
+///      `extcodesize` 检查并直接 revert，**不进入 catch**，而是冒泡成整笔调用失败。
+contract RevertingERC20 {
+    function balanceOf(address) external pure returns (uint256) {
+        revert("MockERC20: balanceOf reverted");
+    }
+}
+
 contract BalanceBatchReaderTest is Test {
     BalanceBatchReader internal r;
     MockERC20 internal token;
+    /// @dev 有代码但 `balanceOf` revert 的代币地址，覆盖 `try/catch` 的 catch 分支。
+    RevertingERC20 internal badToken;
     address internal alice = address(0xA11CE);
     address internal b = address(0xB0B);
     address internal sp = address(0xBEEF);
@@ -36,6 +47,7 @@ contract BalanceBatchReaderTest is Test {
     function setUp() public {
         r = new BalanceBatchReader();
         token = new MockERC20();
+        badToken = new RevertingERC20();
         vm.deal(alice, 1 ether);
         vm.deal(b, 2 ether);
         token.mint(alice, 300);
@@ -108,7 +120,8 @@ contract BalanceBatchReaderTest is Test {
         address[] memory a = new address[](1);
         a[0] = alice;
         address[] memory tok = new address[](1);
-        tok[0] = address(0x1234);
+        // 有代码但 `balanceOf` revert 的地址：命中 `try/catch` 的 catch 分支，返回失败标志而非整笔 revert。
+        tok[0] = address(badToken);
         (, uint256[] memory tb, bool[] memory ok) = r.getBalances(a, tok);
         assertFalse(ok[0]);
         assertEq(tb[0], 0);

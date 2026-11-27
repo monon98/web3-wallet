@@ -32,7 +32,10 @@ contract TokenPermit {
         keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)");
     bytes32 private constant _VER = keccak256("1");
 
-    uint256 private constant _S_MAX = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0E;
+    /// @dev secp256k1 曲线阶 `n` 的二分之一向下取整（`n / 2`），用于 ECDSA 签名**可锻性**校验：
+    ///      仅接受 `s <= n / 2` 的「低半区」签名，拒绝同一签名经 `(v, r, n - s)` 变换出的等价高半区签名。
+    ///      字面量必须为 64 位十六进制（uint256 上限），否则 solc 报 `Literal is too large to fit in uint256`。
+    uint256 private constant _S_MAX = 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0;
 
     event Transfer(address indexed from, address indexed to, uint256 value);
     event Approval(address indexed owner, address indexed spender, uint256 value);
