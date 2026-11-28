@@ -3,7 +3,8 @@ import type { FastifyReply } from 'fastify';
 /**
  * 进程内固定窗口限流（MVP）。
  *
- * 调用方：`routes/balances.ts`（按 IP / 会话）与 `routes/auth.ts`（按 IP）。
+ * 调用方：`routes/balances.ts`（按 IP / 会话）、`routes/auth.ts`（按 IP）
+ * 与 `routes/tx.ts`（按会话地址 + IP 双维度）。
  * 多实例部署时需替换为 Redis 等共享实现；本模块只保存计数与窗口，不保存请求内容。
  */
 

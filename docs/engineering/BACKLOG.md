@@ -6,13 +6,13 @@
 >
 > **事实来源**：[TECHNICAL-SOLUTION.md](./TECHNICAL-SOLUTION.md) §5 / §8 / §9 / §10、各 `docs/product/prd-*.md`。
 >
-> **最后更新**：2026-11-02
+> **最后更新**：2026-11-28
 
 ## 执行顺序
 
 `P0（已完成）→ P1（已完成）→ P2 → P3 → P4`
 
-P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭环；P1 已把余额查询从联调能力升级为统一 API + 按链独立页面；P4-2 已完成首轮安全自检（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计清零）；P4-5 已完成 HttpOnly Cookie + CSRF + 文件持久化；**2026-11-28 服务端代码审阅新增 P4-6：RPC 转发端点可匿名广播、广播端点无限流、广播 / 转发路径缺少测试护栏**（明细见 [apps/server/README.md](../../apps/server/README.md)）；P2-2 已完成会话级解锁 / 自动锁定；P2-3 已完成自定义 RPC 链；P2-6 已完成已连接站点搜索 / 分组 / 导出；P4-3 已完成安装 / 升级安全引导与商店物料，实际商店提交待发布账号；P4-4 已完成 Prometheus 指标与上游可用性 / 限流观测，多实例共享限流 / 缓存 / 会话仍待 Redis / DB；P4-1 已完成 Web 关键路径 E2E（Playwright + 真实 Fastify + 假上游），扩展 E2E 已恢复并完成 E2E-1～E2E-4（加载构建产物、加密导入、DApp 连接、personal_sign / eth_signTransaction 本地签名），CI（xvfb）与手工回归仍待补；P2 / P3 其余项仍依赖产品范围与合约主线决策。
+P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭环；P1 已把余额查询从联调能力升级为统一 API + 按链独立页面；P4-2 已完成首轮安全自检（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计清零）；P4-5 已完成 HttpOnly Cookie + CSRF + 文件持久化；**P4-6 已于 2026-11-28 完成：RPC 转发改为只读、广播双维度限流、广播 / 转发与 EVM 构造模块直接测试补齐**（明细见 [apps/server/README.md](../../apps/server/README.md)）；P2-2 已完成会话级解锁 / 自动锁定；P2-3 已完成自定义 RPC 链；P2-6 已完成已连接站点搜索 / 分组 / 导出；P4-3 已完成安装 / 升级安全引导与商店物料，实际商店提交待发布账号；P4-4 已完成 Prometheus 指标与上游可用性 / 限流观测，多实例共享限流 / 缓存 / 会话仍待 Redis / DB；P4-1 已完成 Web 关键路径 E2E（Playwright + 真实 Fastify + 假上游），扩展 E2E 已恢复并完成 E2E-1～E2E-4（加载构建产物、加密导入、DApp 连接、personal_sign / eth_signTransaction 本地签名），CI（xvfb）与手工回归仍待补；P2 / P3 其余项仍依赖产品范围与合约主线决策。
 
 ---
 
@@ -115,9 +115,9 @@ P0 已打通「钱包登录 → 签名 → 服务端广播」的最小业务闭�
 | P4-3 | 商店物料与首次运行引导                            | [x]  | 商店页、隐私说明、备份与安全提示、安装 / 升级引导（仓库侧完成；实际提交待发布账号）                                                                         |
 | P4-4 | 监控与运维                                        | [x]  | 错误率、上游限流、RPC / Etherscan / TronGrid / Esplora 可用性可观测（进程内指标；多实例共享待后续）                                                         |
 | P4-5 | 会话安全生产化（HttpOnly Cookie / CSRF / 持久化） | [x]  | 不依赖 `sessionStorage`；跨站部署安全策略明确                                                                                                               |
-| P4-6 | 服务端广播 / RPC 转发路径加固与测试补齐           | [ ]  | `eth_sendRawTransaction` 移出通用 RPC 白名单；`/tx/broadcast` 有限流；`txBroadcast` / `rpcAllowlist` / `batchSenderBuild` / `balanceReaderQuery` 有直接测试 |
+| P4-6 | 服务端广播 / RPC 转发路径加固与测试补齐           | [x]  | `eth_sendRawTransaction` 移出通用 RPC 白名单；`/tx/broadcast` 有限流；`txBroadcast` / `rpcAllowlist` / `batchSenderBuild` / `balanceReaderQuery` 有直接测试 |
 
-> **P4-6 待办说明（2026-11-28 审阅新增）**：服务端代码审阅发现两处**未记录的护栏缺口**——① `POST /api/v1/evm/rpc` 的方法白名单含 `eth_sendRawTransaction`，该端点**无鉴权 / 无 CSRF / 无限流**，可匿名广播（需自备私钥，**非资金盗用**，但会消耗 RPC 额度并绕过 `/tx/broadcast` 的 chainId 与签名者校验）；② `POST /api/v1/tx/broadcast` **无限流**（余额查询与 auth 路由均有本地限流）。两者同源于「广播 / RPC 转发路径无直接测试」（现有 23 项集中于余额查询与认证主路径）。完整分析见 [apps/server/README.md](../../apps/server/README.md) §4.2 / §6.3 / §7。
+> **P4-6 执行记录（2026-11-28）**：`eth_sendRawTransaction` 已移出通用 RPC 白名单，单笔 / 批量广播均被本地拒绝；`/tx/broadcast` 新增会话地址 + IP 双维度限流（`SERVER_TX_RATE_LIMIT_PER_MINUTE`，默认 10 次/分钟）、429 响应 schema 与 `tx_broadcast` 限流指标。新增 `txSecurity.test.ts` / `evmBuild.test.ts`，直接覆盖广播校验、RPC 白名单、批量交易构造与 `BalanceBatchReader` ABI 调用 / 映射。服务端测试由 23 项增至 **39 项**，全部通过；详见 [apps/server/README.md](../../apps/server/README.md) §4.2 / §6。
 >
 > **P4-5 执行记录（2026-10-22）**：浏览器 `verify` 写 `wallet_session` HttpOnly Cookie（默认 `SameSite=Lax`、生产 `Secure`）；`/auth/me` 返回 CSRF token，`/tx/broadcast` 与 `/auth/logout` 校验 `x-csrf-token`；无 Origin 的 API 客户端仍走 Bearer。会话支持 `SERVER_SESSION_STORE=file` 原子落盘（默认 `logs/sessions.json`），生产缺 `SESSION_SECRET` 启动失败。CORS 改为允许凭据并放行 `x-csrf-token`。Web `/account` 与 `/balances` 已移除 `sessionStorage`。验证：server 17 项测试、`pnpm typecheck` / `lint` / `build`。跨站部署需同时设置 `SERVER_COOKIE_SAMESITE=none`、`SERVER_COOKIE_SECURE=1` 与 HTTPS；多实例共享（会话 / 限流 / 缓存）仍待 Redis / DB（后续）。
 >

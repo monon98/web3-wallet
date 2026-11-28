@@ -272,7 +272,8 @@ export const authLogoutSchema = {
 
 export const txBroadcastSchema = {
   tags: ['tx'],
-  summary: '广播已签名 EVM 交易（Cookie 会话需 x-csrf-token）',
+  summary:
+    '广播已签名 EVM 交易（Cookie 会话需 x-csrf-token；会话与 IP 双维度限流）',
   body: {
     type: 'object',
     required: ['chainId', 'signedTransaction'],
@@ -315,6 +316,13 @@ export const txBroadcastSchema = {
       properties: {
         error: { type: 'string' },
         detail: {}
+      }
+    },
+    429: {
+      type: 'object',
+      properties: {
+        error: { type: 'string' },
+        retryAfterMs: { type: 'number' }
       }
     },
     500: {

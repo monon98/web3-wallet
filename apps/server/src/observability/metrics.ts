@@ -27,7 +27,7 @@ export const UPSTREAM_ERROR_KINDS = [
 
 export type UpstreamErrorKind = (typeof UPSTREAM_ERROR_KINDS)[number];
 
-export const RATE_LIMIT_SCOPES = ['auth', 'balances'] as const;
+export const RATE_LIMIT_SCOPES = ['auth', 'balances', 'tx_broadcast'] as const;
 
 export type RateLimitScope = (typeof RATE_LIMIT_SCOPES)[number];
 
@@ -146,7 +146,7 @@ export function recordHttpRequest(params: {
   }
 }
 
-/** 记录一次本地限流拒绝（auth / 余额查询），用于区分本地配额与上游限流。 */
+/** 记录一次本地限流拒绝（auth / 余额查询 / 交易广播），用于区分本地配额与上游限流。 */
 export function recordRateLimitRejection(scope: RateLimitScope): void {
   rateLimitRejections.set(scope, (rateLimitRejections.get(scope) ?? 0) + 1);
 }

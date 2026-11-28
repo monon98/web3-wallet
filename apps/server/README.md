@@ -105,31 +105,17 @@ Etherscan V2 批量接口（最多 20 地址）
 | **请求 ID 白名单**   | `src/app.ts:52-60`                | `x-request-id` 仅接受 `[A-Za-z0-9._-]{1,64}`，否则重新生成                                                       |
 | **启动期配置校验**   | `src/app.ts:81-83`                | 生产缺 `SESSION_SECRET`、Cookie 组合非法、会话目录不可写 → **启动直接失败**，而非运行中才发现                    |
 
-### 4.2 🔴 P0 — 需要优先处理
+### 4.2 ✅ 已修复 P0（2026-11-28）
 
-#### 缺口 1：`POST /api/v1/evm/rpc` 无鉴权，可匿名广播交易
+#### 缺口 1：`POST /api/v1/evm/rpc` 可匿名广播交易 —— 已关闭
 
-**位置**：`src/routes/evmGateway.ts:321-371`
+`eth_sendRawTransaction` 已移出 `RPC_ALLOWED_METHODS`（`src/evm/rpcAllowlist.ts`）。通用转发只保留只读方法；单笔或批量请求包含广播方法都会在本地返回 `400 method_not_allowed`，不会消耗上游 RPC。已签名交易必须走 `/api/v1/tx/broadcast`，统一执行会话、CSRF、限流、chainId 与签名者校验。
 
-方法白名单 `RPC_ALLOWED_METHODS`（`src/evm/rpcAllowlist.ts:21`）包含 `eth_sendRawTransaction`。该端点**不需要登录态、不需要 CSRF、不限流**，且 `RPC_MAX_BATCH = 10` 支持批量提交。
+#### 缺口 2：`POST /api/v1/tx/broadcast` 无限流 —— 已关闭
 
-**风险分析**：攻击者需自备私钥，链上损失是自己的，因此**不是资金盗用**。但实际后果是：
+`src/routes/tx.ts` 已在鉴权与 CSRF 校验后按「会话地址 + 来源 IP」双维度限流，默认每个维度 **10 次/分钟**，可用 `SERVER_TX_RATE_LIMIT_PER_MINUTE` 调整。超限返回 `429`、`retry-after`、`retryAfterMs` 与 `x-ratelimit-*`；指标新增 `web3_wallet_rate_limit_rejections_total{scope="tx_broadcast"}`。响应 schema 已声明 429。
 
-1. 你的 RPC 额度被免费消耗，可被用作放大器；
-2. 可绕过 `/tx/broadcast` 精心设计的 chainId 与签名者校验；
-3. 与 `/tx/broadcast` 语义重叠，两条路径的校验强度不一致。
-
-**建议**：把 `eth_sendRawTransaction` 移出通用转发白名单，强制走 `/tx/broadcast`；若需保留，至少补会话校验 + 限流。
-
-#### 缺口 2：`POST /api/v1/tx/broadcast` 无限流
-
-**位置**：`src/routes/tx.ts`（全文无 `consumeRateLimit` 调用）
-
-对比 `src/routes/balances.ts:77` 与 `src/routes/auth.ts:47` 均有按 IP / 会话限流，而广播端点没有。每个请求触发 `eth_chainId` + `eth_sendRawTransaction` 两次上游往返，成本高于只读查询。
-
-**建议**：复用 `consumeRateLimit`，按「会话地址 + IP」双维度限流。
-
-> **根因关联**：两个缺口都指向同一个结构性原因——**安全护栏与测试只覆盖了「余额查询」主路径，未覆盖「广播 / RPC 转发」这两条最敏感路径**。见 §6。
+> 新增 `test/txSecurity.test.ts` 覆盖白名单、EIP-1559 raw tx、链 / 签名者校验、上游拒绝和双维度限流；`test/evmBuild.test.ts` 覆盖批量交易构造与 `BalanceBatchReader` ABI 调用 / 映射。
 
 ### 4.3 架构性瓶颈（非安全，属扩展性）
 
@@ -145,7 +131,7 @@ Etherscan V2 批量接口（最多 20 地址）
 
 - **指标端点**：`GET /metrics`，Prometheus text format v0.0.4。需 `SERVER_METRICS_TOKEN` + `Authorization: Bearer`，常量时间比较；未配置时 404。
 - **标签边界**：只含路由模板、方法、状态码、上游名——**不含地址、URL、API Key、请求体**。
-- **覆盖范围**：HTTP 请求 / 4xx / 5xx / 耗时；本地 auth / balances 限流拒绝；RPC / Etherscan / TronGrid / Esplora 的成功 / 失败 / 错误分类 / 上游限流 / 最近成败时间戳 / Etherscan 冷却剩余。
+- **覆盖范围**：HTTP 请求 / 4xx / 5xx / 耗时；本地 auth / balances / tx_broadcast 限流拒绝；RPC / Etherscan / TronGrid / Esplora 的成功 / 失败 / 错误分类 / 上游限流 / 最近成败时间戳 / Etherscan 冷却剩余。
 - **采集点**：`src/app.ts` 的 `onResponse`（HTTP）+ `withUpstreamMetrics()` 包装（上游）。
 
 常用查询：
@@ -166,8 +152,10 @@ time() - web3_wallet_upstream_last_success_timestamp_seconds
 ### 6.1 验证结果（2026-11-28 实跑）
 
 ```bash
-pnpm --filter @plugin/server test      # 23 pass / 0 fail（exit 0）
+pnpm --filter @plugin/server test      # 39 pass / 0 fail（exit 0）
 pnpm --filter @plugin/server typecheck # exit 0
+pnpm --filter @plugin/server lint      # exit 0
+pnpm --filter @plugin/server build     # exit 0
 ```
 
 > **环境注记**：在受限沙箱内首次运行报 `spawn EPERM`（`tsx` / `esbuild` 派生子进程被拦截），提权重跑即通过。这是**环境限制，非代码缺陷**；CI 环境不受此影响。
@@ -180,40 +168,35 @@ pnpm --filter @plugin/server typecheck # exit 0
 | `test/authSecurity.test.ts` | 8      | 安全响应头、CORS 白名单、非白名单 Origin 拒绝、challenge `no-store` + CORS 头、Cookie 登录 + CSRF 校验、Bearer 兼容免 CSRF、auth 按 IP 限流                      |
 | `test/metrics.test.ts`      | 6      | 指标端点未配置时 404、Bearer 鉴权、路由模板标签 + 4xx 统计、上游成功时间戳、上游 429 分类与计数、本地余额限流单独计数                                            |
 | `test/sessionStore.test.ts` | 1      | 文件会话存储加载 / 写入 / 删除                                                                                                                                   |
+| `test/txSecurity.test.ts`   | 10     | RPC 只读白名单、单笔 / 批量拒绝、无效 raw tx、chainId / 签名者 / RPC 链校验、EIP-1559 广播、上游 422、双维度限流                                                 |
+| `test/evmBuild.test.ts`     | 6      | ETH / ERC-20 calldata 与金额、非法参数、`BalanceBatchReader` ABI 参数、结果映射、缺失值与配置校验                                                                |
 
 技术手法：Fastify `app.inject` + mock `globalThis.fetch`（`test/mockUpstreams.ts`），不启真实端口、不访问外网。
 
 ### 6.3 未覆盖模块（均为安全敏感路径）
 
-| 模块                                                | 风险                                                   |
-| --------------------------------------------------- | ------------------------------------------------------ |
-| `src/evm/txBroadcast.ts`                            | **交易广播三重校验完全无测试**                         |
-| `src/evm/rpcForward.ts` / `src/evm/rpcAllowlist.ts` | **方法白名单无测试**（白名单含写方法，见 §4.2 缺口 1） |
-| `src/evm/batchSenderBuild.ts`                       | calldata 构造、金额校验无测试                          |
-| `src/evm/balanceReaderQuery.ts`                     | ABI 调用与结果映射无测试                               |
-| `src/evm/etherscanV2.ts`                            | 冷却逻辑、批量节流、stale 回退无直接单测               |
-| `src/tron/tronGrid.ts`、`src/btc/esplora.ts`        | 链适配器仅经统一查询间接覆盖                           |
-| `src/auth/csrf.ts`、`src/auth/authService.ts`       | challenge 重放、签名校验仅间接覆盖                     |
-| `src/swagger/routeSchemas.ts`                       | 与 `@plugin/shared` 契约无一致性校验                   |
+| 模块                                          | 风险                                     |
+| --------------------------------------------- | ---------------------------------------- |
+| `src/evm/etherscanV2.ts`                      | 冷却逻辑、批量节流、stale 回退无直接单测 |
+| `src/tron/tronGrid.ts`、`src/btc/esplora.ts`  | 链适配器仅经统一查询间接覆盖             |
+| `src/auth/csrf.ts`、`src/auth/authService.ts` | challenge 重放、签名校验仅间接覆盖       |
+| `src/swagger/routeSchemas.ts`                 | 与 `@plugin/shared` 契约无一致性校验     |
 
 ---
 
 ## 7. 建议优先级
 
-| 优先级 | 事项                                                                                   | 依据        |
-| ------ | -------------------------------------------------------------------------------------- | ----------- |
-| **P0** | `eth_sendRawTransaction` 移出通用 RPC 白名单                                           | §4.2 缺口 1 |
-| **P0** | `/api/v1/tx/broadcast` 增加限流                                                        | §4.2 缺口 2 |
-| **P0** | 补 `txBroadcast.ts`（chainId 不符 / 签名者不符 / RPC 链不符）与 `rpcAllowlist.ts` 测试 | §6.3        |
-| **P1** | 缓存键改按地址粒度，提升命中率                                                         | §4.3 #2     |
-| **P1** | 批量查询改并发 + 令牌桶，降低端到端延迟                                                | §4.3 #3     |
-| **P2** | 多实例部署前统一迁移 Redis / DB（限流 + 缓存 + 会话）                                  | §4.3 #1     |
-| **P2** | 补 `batchSenderBuild` / `balanceReaderQuery` / 各链适配器单测                          | §6.3        |
+| 优先级 | 事项                                                                | 依据    |
+| ------ | ------------------------------------------------------------------- | ------- |
+| **P1** | 缓存键改按地址粒度，提升命中率                                      | §4.3 #2 |
+| **P1** | 批量查询改并发 + 令牌桶，降低端到端延迟                             | §4.3 #3 |
+| **P2** | 多实例部署前统一迁移 Redis / DB（限流 + 缓存 + 会话）               | §4.3 #1 |
+| **P2** | 补 Etherscan / 各链适配器直接单测与 Swagger / shared 契约一致性测试 | §6.3    |
 
 ---
 
 ## 8. 结论
 
-这是一个**安全意识超前于实现成熟度**的服务端：安全边界设计（CSRF、摘要存储、重放防护、三重链校验、日志脱敏、启动期配置校验）质量很高，但**测试与安全护栏没有覆盖到广播和 RPC 转发这两条最敏感的路径**。
+服务端原有三项 P0 缺口已全部关闭：通用 RPC 不能广播、专用广播接口具备双维度限流、广播 / 转发与两个 EVM 构造模块有直接测试。39 项测试、类型检查、lint 与构建均通过。
 
-补齐 §7 的 P0 三项后，本模块可达到可上线水平。多实例部署前，需先完成 §4.3 #1 的 Redis / DB 迁移。
+当前剩余风险主要是**单实例边界、缓存粒度与批量查询延迟**。多实例部署前，仍需完成 §4.3 #1 的 Redis / DB 迁移；Etherscan / 链适配器与 Swagger 契约一致性测试仍需继续补齐。

@@ -1,6 +1,6 @@
 /**
- * 轻量 JSON-RPC 转发（不是网络代理）：仅放行常见只读方法 + 广播（由服务端代发 raw tx）。
- * 后续可按链/鉴权收紧。
+ * 轻量 JSON-RPC 转发（不是网络代理）：仅放行常见只读方法。
+ * `eth_sendRawTransaction` 统一走 `/api/v1/tx/broadcast`，强制会话、限流与链 / 签名者校验。
  */
 export const RPC_ALLOWED_METHODS = new Set([
   'net_version',
@@ -17,8 +17,7 @@ export const RPC_ALLOWED_METHODS = new Set([
   'eth_getTransactionReceipt',
   'eth_call',
   'eth_estimateGas',
-  'eth_getLogs',
-  'eth_sendRawTransaction'
+  'eth_getLogs'
 ]);
 
 export const RPC_MAX_BATCH = 10;
