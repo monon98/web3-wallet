@@ -30,7 +30,7 @@
 - [engineering/opencode/OPENCODE-SETUP.md](./engineering/opencode/OPENCODE-SETUP.md) — OpenCode 项目级配置（`.opencode/rules`、嵌套 `AGENTS.md`）与规则索引；VS Code 推荐设置。
 - [engineering/extension.md](./engineering/extension.md) — 子项目：`apps/extension`；**开发态 `extLog*` 前缀与控制台上下文**见 [TECHNICAL-SOLUTION.md](./engineering/TECHNICAL-SOLUTION.md) **§4.1「开发态可观测性」**。
 - [engineering/web.md](./engineering/web.md) — 子项目：`apps/web`。
-- [engineering/server.md](./engineering/server.md) — 子项目：`apps/server`。
+- [engineering/server.md](./engineering/server.md) — 子项目：`apps/server`；**代码侧分析文档**（实现快照、安全评估、测试覆盖缺口）见 [apps/server/README.md](../apps/server/README.md)。
 - [engineering/evm-batch-balances.md](./engineering/evm-batch-balances.md) — EVM 多地址原生币/代币批量查询（Multicall、Etherscan、本仓对照）。
 - [engineering/shared.md](./engineering/shared.md) — 子项目：`packages/shared`。
 - [engineering/contracts.md](./engineering/contracts.md) — 子项目：`packages/contracts`。
@@ -61,9 +61,9 @@
 
 ## 5. Monorepo 与命令（摘要）
 
-| 模式         | 说明                                                                                                                  |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `apps/*`     | **应用**：扩展（`apps/extension`，包名 `web3-wallet`）、Web（`@plugin/web`）、服务端（`@plugin/server`）              |
+| 模式         | 说明                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/*`     | **应用**：扩展（`apps/extension`，包名 `web3-wallet`）、Web（`@plugin/web`）、服务端（`@plugin/server`）                     |
 | `packages/*` | **包**：`@plugin/shared`、`@plugin/ui`（共享 React UI）、`@plugin/e2e`（Web / 扩展 Playwright E2E）、`packages/contracts` 等 |
 
 - **推荐在仓库根**：`pnpm install`、`pnpm dev:extension` / `pnpm dev:web` / `pnpm dev:server`、`pnpm build`、`pnpm typecheck`、`pnpm lint`、`pnpm test:e2e` / `pnpm test:e2e:extension`（见根 [README.md](../README.md)）。

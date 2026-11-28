@@ -78,6 +78,9 @@
 - **0.64** · 2026-10-28
   CI 工具链修正：`pnpm/action-setup@v4` 不再在 workflow 中重复指定 `version: 9`，统一读取根 `package.json` 的 `packageManager: pnpm@9.15.4`，修复 `Multiple versions of pnpm specified` / `ERR_PNPM_BAD_PM_VERSION`；[ci.yml](../../.github/workflows/ci.yml) 与 [extension-store-submit.yml](../../.github/workflows/extension-store-submit.yml) 同步。§10 与 [toolchain-and-repo.md](../runbook/toolchain-and-repo.md) 同步。
 
+- **0.69** · 2026-11-28  
+  服务端代码审阅与文档同步：新增 [apps/server/README.md](../../apps/server/README.md) 作为**代码侧分析文档**（当前实现快照、20 个 HTTP 端点全景、分层结构、优雅降级链与部分失败语义、安全评估、测试覆盖矩阵与处置优先级）。修正此前「服务端仍是骨架阶段」的过时表述：`AGENTS.md` 表格、`apps/server/package.json` `description`、`docs/engineering/server.md` 与本文件 §5.2 的 EVM / Tron / BTC 网关均改为「已实现」。§5.2 标注两处**已知安全缺口**：`POST /api/v1/evm/rpc` 的方法白名单含 `eth_sendRawTransaction` 且该端点**无鉴权 / 无 CSRF / 无限流**（需自备私钥，**非资金盗用**，但会消耗 RPC 额度并绕过 `/tx/broadcast` 的 chainId 与签名者校验）；`POST /api/v1/tx/broadcast` **无限流**（余额查询与 auth 路由均有本地限流）。同时记录测试覆盖缺口：`evm/txBroadcast.ts`、`evm/rpcForward.ts` / `rpcAllowlist.ts`、`evm/batchSenderBuild.ts`、`evm/balanceReaderQuery.ts` 及 Tron / BTC 适配器**无直接测试**（现有 23 项集中于余额查询与认证主路径）。验证：server `typecheck` exit 0、`test` 23 pass / 0 fail。§5.2、§10 与 [server.md](./server.md)、[prd-server.md](../product/prd-server.md)、[security.md](./security.md) 同步。
+
 - **0.68** · 2026-11-02
   P4-1 扩展 E2E 阶段 1：新增 [`packages/e2e/playwright.extension.config.ts`](../../packages/e2e/playwright.extension.config.ts) 与 `tests-extension/`，Playwright 以 `launchPersistentContext` + `--load-extension` 加载 [`apps/extension/build/chrome-mv3-prod`](../../apps/extension/build/chrome-mv3-prod)（扩展仅在 **headed** Chromium 加载；每个用例独立临时用户目录，扩展 ID 从 Service Worker URL 读取）。全局 setup [buildExtension.ts](../../packages/e2e/support/buildExtension.ts) 先构建 `@plugin/shared` 与扩展，可用 `E2E_EXTENSION_SKIP_BUILD=1` 复用产物。覆盖安装引导（E2E-1）、公开 Hardhat 测试私钥导入 / 加密存储 / 刷新持久化（E2E-2）、本地 `127.0.0.1` DApp 连接（E2E-3）、`personal_sign` 与 `eth_signTransaction` 审批（E2E-4）；`personal_sign` 用 viem `verifyMessage` 验证，`eth_signTransaction` 用 viem 解析已签名 RLP 并恢复签名地址，**不广播、不访问真实链 / 第三方 API**。根命令 `pnpm test:e2e:extension`，3 项通过。**未做**：Linux CI xvfb 集成（E2E-5）与扩展手工回归清单（E2E-6）；服务端广播仍由 Web E2E 覆盖。§8、§10 与 [BACKLOG.md](./BACKLOG.md)、[extension.md](./extension.md)、[web.md](./web.md)、[security.md](./security.md)、[README.md](../../README.md) 及 runbook 同步。
 
@@ -442,7 +445,7 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
   - `POST /api/v1/auth/logout` → 注销会话（幂等）；Cookie 会话要求 `x-csrf-token`。
   - challenge 存于进程内存；会话默认文件持久化（`SERVER_SESSION_STORE=file`，生产默认），服务重启不丢；Web 不再使用 `sessionStorage`。CORS 使用 `SERVER_CORS_ORIGINS` 白名单并允许凭据；challenge / verify 按 IP 限流。多实例会话共享与 Web CSP 仍待后续项。
 - **交易广播（MVP 已实现，EVM only）**：
-  - `POST /api/v1/tx/broadcast` → JSON `{ chainId, signedTransaction }`；要求 Cookie 会话 + `x-csrf-token`（或 Bearer 会话）；校验 raw tx 的 `chainId`、签名者地址与 `SERVER_RPC_URL` 的 `eth_chainId`，再调用 `eth_sendRawTransaction`。
+  - `POST /api/v1/tx/broadcast` → JSON `{ chainId, signedTransaction }`；要求 Cookie 会话 + `x-csrf-token`（或 Bearer 会话）；校验 raw tx 的 `chainId`、签名者地址与 `SERVER_RPC_URL` 的 `eth_chainId`，再调用 `eth_sendRawTransaction`。⚠️ **已知缺口（2026-11-28 审阅）**：该端点当前**无限流**（余额查询与 auth 路由均有本地限流），每个请求触发两次上游往返。处置建议见 [apps/server/README.md](../../apps/server/README.md) §4.2 / §7。
 - **统一多链余额查询（P1 已实现）**：
   - `POST /api/v1/balances/query` → JSON 可选 `evm`（`chainId` / `addresses` / `includeTokens`）、`tron`（`addresses` / `includeTokens`）、`btc`（`addresses`）三组，至少一组；每组 **1–20** 个地址。三组**并行**执行，单条链失败写入 `errors[]`，单地址失败保留在行内 `error`，不阻断其它结果；响应含 `requestId`、`partial`、`durationMs`、`auth` 与各链结果。Web 正式页按链拆分路由，每页只传当前链一个 group；统一 API 仍支持三组同时查询。
   - 鉴权**可选**：无会话为匿名；有效 Cookie / Bearer 会话标记 `auth: "session"`；无效 Bearer 返回 `401 unauthorized`，过期 Cookie 会被清除并按匿名继续。本接口只读，不要求 CSRF 头。默认限流 **匿名 30 次/分钟/IP、登录 120 次/分钟/会话**，响应带 `x-ratelimit-*`；超限返回 `429 rate_limited` 与 `retryAfterMs`。
@@ -452,8 +455,8 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
   - 原分链端点（`/api/v1/evm/explorer/*`、`/api/v1/tron/explorer/*`、`/api/v1/btc/explorer/*`）保留，用于单链调试与兼容。
 - **运维指标（P4-4 已实现，非业务 API）**：`GET /metrics` 返回 Prometheus text（0.0.4）；仅 `SERVER_METRICS_TOKEN` 非空时启用，要求 `Authorization: Bearer <token>`，未配置返回 404。覆盖 HTTP 请求 / 4xx / 5xx / 耗时、本地限流拒绝，以及 RPC / Etherscan / TronGrid / Esplora 的成功 / 失败 / 上游限流 / 最近成败时间戳 / Etherscan 冷却；标签只含路由模板与上游名，不含地址、URL、API Key 或请求体。指标为进程内存、单实例，多实例按 Prometheus `instance` 聚合。
 - 业务资源：`/api/v1/...` 按领域再分。
-- **EVM 链网关（已实现骨架）**：
-  - `POST /api/v1/evm/rpc`：向 `SERVER_RPC_URL` 转发 JSON-RPC（**方法白名单**，含常见只读与 `eth_sendRawTransaction`；批量请求最多 10 条）。
+- **EVM 链网关（已实现）**：
+  - `POST /api/v1/evm/rpc`：向 `SERVER_RPC_URL` 转发 JSON-RPC（**方法白名单**，含常见只读与 `eth_sendRawTransaction`；批量请求最多 10 条）。⚠️ **已知缺口（2026-11-28 审阅）**：该端点当前**无鉴权 / 无 CSRF / 无限流**，可匿名调用 `eth_sendRawTransaction`（需自备私钥，**非资金盗用**，但会消耗 RPC 额度并绕过 `POST /api/v1/tx/broadcast` 的 chainId 与签名者校验）。处置建议见 [apps/server/README.md](../../apps/server/README.md) §4.2 / §7。
   - `GET /api/v1/evm/explorer/native-balance?address=&chainId=`：单地址原生币余额。配置 `SERVER_RPC_URL` 时**优先**经 RPC `eth_getBalance`（先校验 `eth_chainId` 与请求一致）；否则 / RPC 不可用时回退 **Etherscan V2**（[balance](https://docs.etherscan.io/api-reference/endpoint/balance)）。响应含 `source: "rpc" | "etherscan"`。
   - `POST /api/v1/evm/explorer/native-balances`：JSON `{ chainId, addresses }`，最多 **20** 个地址；数据源选择同上（RPC 批量走单次 JSON-RPC batch，Etherscan 走逗号分隔 `balance`），响应含 `source`。
   - `POST /api/v1/evm/explorer/address-token-balances`：JSON `{ chainId, addresses, page?, offset? }`，每地址调用 [addresstokenbalance](https://docs.etherscan.io/api-reference/endpoint/addresstokenbalance)（**PRO**、供应商侧约 **2 次/秒**）；服务端**串行**并可用 `ETHERSCAN_PRO_MIN_INTERVAL_MS` 节流。该能力**仅依赖 Etherscan**；网络不可达时返回 `etherscan_unreachable`，并在 60s 内短路重试。统一查询会缓存 token 持仓（新鲜 60s / stale 30min）并支持在不可达时回退旧缓存；`ETHERSCAN_API_URL` 可指向自建 / 受控代理。
@@ -465,11 +468,11 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
   - `POST /api/v1/evm/batch-sender/build`：JSON（`kind: 'eth' | 'erc20_transferFrom'`），返回 `{ to, data, valueWei }` 供扩展/前端签名并广播（非托管）。合约地址由 `EVM_BATCH_SENDER_ADDRESSES_JSON` 提供；ERC-20 模式下用户需先对合约 `approve` 足够额度，随后调用 `BatchSender.batchSendErc20TransferFrom`。
   - **链上**：[`BatchCollector`](../../packages/contracts/src/evm/BatchCollector.sol) 提供 **`collectErc20Batch`**（多源地址 `approve` 后归集 ERC-20 至同一 `to`）；**原生 ETH** 无法在一笔调用中从多个 EOA 无签名批量「拉取」，与 ERC-20 `transferFrom` 不同（见合约 NatSpec）。当前仓库**未**提供对应 HTTP `build` 路由，可按 `batch-sender` 方式扩展。
   - `GET /api/v1/evm/status`：是否已配置 RPC / Etherscan / **至少一条合法 balance reader 映射**（布尔字段 `balanceReaderConfigured`，不含密钥与具体地址）。
-  - **Tron 链网关（已实现骨架，数据源 TronGrid）**：
+  - **Tron 链网关（已实现，数据源 TronGrid）**：
     - `GET /api/v1/tron/explorer/account?address=T...`：单地址 **TRX 余额（sun）** 与 **TRC-20 持仓（原始数量）**（[TronGrid accounts](https://developers.tron.network/reference/getaccount)）；服务端校验 **base58check** 地址。
     - `POST /api/v1/tron/explorer/accounts`：JSON `{ addresses }`，最多 **20** 个地址；服务端**按地址串行**调用 TronGrid 并以 `SERVER_TRON_MIN_INTERVAL_MS`（默认 250）节流；单地址上游失败（如公共额度 429）以条目内 `error` 返回（不中断整批）。
     - `GET /api/v1/tron/status`：Tron API Key 是否配置与批量串行间隔（`apiKeyConfigured`、`minIntervalMs`；不含密钥）。
-  - **BTC 链网关（已实现骨架，数据源 Esplora）**：
+  - **BTC 链网关（已实现，数据源 Esplora）**：
     - `GET /api/v1/btc/explorer/address?address=...`：单地址**已确认余额**（sat）、**内存池净变化**与已确认交易数（[Esplora API](https://github.com/Blockstream/esplora/blob/master/API.md)）；服务端校验**比特币主网地址**（P2PKH / P2SH / SegWit v0 / Taproot）。
     - `POST /api/v1/btc/explorer/addresses`：JSON `{ addresses }`，最多 **20** 个地址；服务端**按地址串行**调用 Esplora 并以 `SERVER_BTC_MIN_INTERVAL_MS`（默认 250）节流；单地址上游失败以条目内 `error` 返回（不中断整批）。
     - `GET /api/v1/btc/status`：自定义端点是否配置与批量串行间隔（`apiUrlConfigured`、`minIntervalMs`）。
@@ -522,21 +525,21 @@ MV3：`background`（service worker）为消息枢纽；popup / side panel / tab
 
 ## 6. 安全模型摘要
 
-| 威胁                 | 缓解                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| 恶意网页冒充 bridge  | origin 白名单、扩展 ID 校验、challenge-nonce                                                     |
-| 恶意站点跨域读取 API | 服务端 `SERVER_CORS_ORIGINS` 白名单；auth 路由对非白名单 `Origin` 返回 403                       |
-| 日志泄露敏感数据     | Pino redaction；access log 只记录路由模板；不记录 raw tx / token / 地址查询串                    |
-| 会话 token 泄露      | 32 字节随机 token，服务端仅存 SHA-256 摘要；浏览器写 HttpOnly Cookie；auth 响应 `no-store`       |
-| CSRF                 | Cookie 会话写操作要求 `x-csrf-token`（HMAC 绑定 sessionToken）；`SameSite` 默认 Lax；CORS 白名单 |
-| 暴力 / 资源滥用      | 余额按 IP / 会话限流；auth challenge / verify 按 IP 限流；固定窗口 + 桶上限                      |
-| 代理伪造客户端 IP    | `SERVER_TRUST_PROXY` 默认关闭；仅可信反向代理后开启                                              |
-| XSS 窃取会话         | Cookie 为 HttpOnly，XSS 不能直接读 token；仍需补 Web CSP 并减少内联脚本                          |
-| 扩展权限过大         | `host_permissions` 最小化；按需申请                                                              |
-| 钓鱼签名             | 签名 UI 展示解码后的合约、函数、金额、收款地址；高危操作二次确认；TRON 交易以 `raw_data_hex` 反解预览并强制 `txCheck` |
+| 威胁                 | 缓解                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 恶意网页冒充 bridge  | origin 白名单、扩展 ID 校验、challenge-nonce                                                                                                                                                                 |
+| 恶意站点跨域读取 API | 服务端 `SERVER_CORS_ORIGINS` 白名单；auth 路由对非白名单 `Origin` 返回 403                                                                                                                                   |
+| 日志泄露敏感数据     | Pino redaction；access log 只记录路由模板；不记录 raw tx / token / 地址查询串                                                                                                                                |
+| 会话 token 泄露      | 32 字节随机 token，服务端仅存 SHA-256 摘要；浏览器写 HttpOnly Cookie；auth 响应 `no-store`                                                                                                                   |
+| CSRF                 | Cookie 会话写操作要求 `x-csrf-token`（HMAC 绑定 sessionToken）；`SameSite` 默认 Lax；CORS 白名单                                                                                                             |
+| 暴力 / 资源滥用      | 余额按 IP / 会话限流；auth challenge / verify 按 IP 限流；固定窗口 + 桶上限                                                                                                                                  |
+| 代理伪造客户端 IP    | `SERVER_TRUST_PROXY` 默认关闭；仅可信反向代理后开启                                                                                                                                                          |
+| XSS 窃取会话         | Cookie 为 HttpOnly，XSS 不能直接读 token；仍需补 Web CSP 并减少内联脚本                                                                                                                                      |
+| 扩展权限过大         | `host_permissions` 最小化；按需申请                                                                                                                                                                          |
+| 钓鱼签名             | 签名 UI 展示解码后的合约、函数、金额、收款地址；高危操作二次确认；TRON 交易以 `raw_data_hex` 反解预览并强制 `txCheck`                                                                                        |
 | BTC PSBT 误签 / 高费 | 仅接受全部输入属于所选账户的 PSBT；强制 `witnessUtxo`、无既有签名、仅 `SIGHASH_ALL`、输入 / 输出各 ≤100 与正手续费；预览逐项展示输入 / 输出 / 手续费，高手续费提示复核；签名前再次校验，每次口令解密且不广播 |
-| 服务端误用私钥       | 架构上服务端不持有用户私钥；代码审查与密钥管理仅针对服务账户                                     |
-| 依赖供应链漏洞       | Next / Fastify / `@fastify/*` 升级；`pnpm.overrides` 锁定修复版本；`pnpm audit --prod` 0 漏洞    |
+| 服务端误用私钥       | 架构上服务端不持有用户私钥；代码审查与密钥管理仅针对服务账户                                                                                                                                                 |
+| 依赖供应链漏洞       | Next / Fastify / `@fastify/*` 升级；`pnpm.overrides` 锁定修复版本；`pnpm audit --prod` 0 漏洞                                                                                                                |
 
 > **当前登录会话（P4-5）**：Web 使用 HttpOnly Cookie，页面只在内存保存 `/auth/me` 返回的 CSRF token；同站跨端口联调默认 `SameSite=Lax`，跨站部署需 `SameSite=None` + `Secure` + HTTPS。服务端会话默认文件持久化，单实例重启不丢；多实例共享与 Web CSP 仍待后续项（见 [BACKLOG.md](./BACKLOG.md) 与 [security.md](./security.md)）。
 
@@ -634,7 +637,7 @@ CI 最低集：`shared` / `web` / `server` typecheck + lint；`server` 集成测
 
 [apps/web](../../apps/web/)（Next App Router + viem + TanStack Query）：`/` 导航、[`/wallet`](../../apps/web/src/app/wallet/page.tsx) 钱包联调（EIP-6963 / EIP-1193）、[`/balances`](../../apps/web/src/app/balances/page.tsx) **多链余额查询入口**（链选择卡片），以及三张独立查询页 [`/balances/evm`](../../apps/web/src/app/balances/evm/page.tsx)、[`/balances/tron`](../../apps/web/src/app/balances/tron/page.tsx)、[`/balances/btc`](../../apps/web/src/app/balances/btc/page.tsx)（每页只提交当前链一个 group；地址去重 / 校验、取消、分页 / CSV 导出、空态 / 部分失败提示、原始 JSON 调试），[`/account`](../../apps/web/src/app/account/page.tsx) **登录与交易广播**（challenge → `personal_sign` → HttpOnly Cookie 会话 → `eth_signTransaction` → 服务端广播；CSRF token 仅存页面内存）。
 
-[apps/server](../../apps/server/)（Fastify）：**Auth**（challenge / verify / me / logout，浏览器 HttpOnly Cookie + CSRF、API 客户端 Bearer、CORS 白名单与 auth 限流、会话文件持久化）、**统一余额查询**（`POST /api/v1/balances/query`、`GET /api/v1/balances/status`，可选鉴权、进程内限流 / 缓存、按链 / 按地址部分失败）、**EVM**（JSON-RPC 转发、原生余额 RPC / Etherscan、ERC-20 持仓与 stale 缓存、`balance-reader` 链上批量、`batch-sender` calldata 构造、`POST /api/v1/tx/broadcast`、`GET /api/v1/evm/status`）、**Tron**（TronGrid 账户余额单 / 批量、`GET /api/v1/tron/status`）、**BTC**（Esplora 地址余额单 / 批量、`GET /api/v1/btc/status`）与 **运维指标**（`GET /metrics`，`SERVER_METRICS_TOKEN` Bearer 鉴权，Prometheus text），见 §5.2。服务端 23 项测试覆盖统一查询成功 / 部分失败 / 上游不可达、鉴权、限流、ERC-20 stale 回退、Cookie / CSRF、Bearer 兼容、会话文件存储、Prometheus 指标鉴权 / HTTP / 上游限流，以及 CORS / Origin 拒绝与安全响应头（`pnpm --filter @plugin/server test`）。
+[apps/server](../../apps/server/)（Fastify）：**Auth**（challenge / verify / me / logout，浏览器 HttpOnly Cookie + CSRF、API 客户端 Bearer、CORS 白名单与 auth 限流、会话文件持久化）、**统一余额查询**（`POST /api/v1/balances/query`、`GET /api/v1/balances/status`，可选鉴权、进程内限流 / 缓存、按链 / 按地址部分失败）、**EVM**（JSON-RPC 转发、原生余额 RPC / Etherscan、ERC-20 持仓与 stale 缓存、`balance-reader` 链上批量、`batch-sender` calldata 构造、`POST /api/v1/tx/broadcast`、`GET /api/v1/evm/status`）、**Tron**（TronGrid 账户余额单 / 批量、`GET /api/v1/tron/status`）、**BTC**（Esplora 地址余额单 / 批量、`GET /api/v1/btc/status`）与 **运维指标**（`GET /metrics`，`SERVER_METRICS_TOKEN` Bearer 鉴权，Prometheus text），见 §5.2。服务端 23 项测试覆盖统一查询成功 / 部分失败 / 上游不可达、鉴权、限流、ERC-20 stale 回退、Cookie / CSRF、Bearer 兼容、会话文件存储、Prometheus 指标鉴权 / HTTP / 上游限流，以及 CORS / Origin 拒绝与安全响应头（`pnpm --filter @plugin/server test`）。**覆盖缺口与已知安全缺口**见 [apps/server/README.md](../../apps/server/README.md)。
 
 **Auth 与 tx 广播已具备 MVP，统一余额查询已完成 P1 产品化，P4-2 安全自检、P4-5 会话安全生产化、P4-3 安装 / 升级引导及商店物料、P4-4 运维指标已完成**（CORS 白名单、auth 限流、日志脱敏、运行时依赖审计 0 漏洞、HttpOnly Cookie + CSRF + 文件持久化、安全引导与上架文案、Prometheus 指标）；业务 API、多实例共享限流 / 缓存 / 会话、实际商店提交与 Web CSP 仍待迭代（见 [BACKLOG.md](./BACKLOG.md) P4-1 / P4-3 发布项 / 后续与 [security.md](./security.md)）。
 

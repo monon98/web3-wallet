@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Fastify HTTP API、ChainGateway 骨架（与技术方案对齐）",
+  "description": "Fastify 多链 HTTP 网关（EVM/Tron/BTC 只读、统一余额查询、Auth、交易广播、Prometheus 指标）；详见 README.md",
   "engines": {
     "node": ">=22"
   },
