@@ -51,3 +51,10 @@
 - **根因**：仓库用 `packageManager` 固定 pnpm 版本，而 workflow 又通过 `with.version` 指定了另一个版本；action-setup v4 将两者视为冲突。
 - **处理**：删除 `pnpm/action-setup` 的 `with.version`，只保留 `uses: pnpm/action-setup@v4`，由 `packageManager` 决定版本；升级 pnpm 时只改根 `package.json` 的 `packageManager` 并更新 `pnpm-lock.yaml`。`ci.yml` 与 `extension-store-submit.yml` 均需保持一致。
 - **验证**：GitHub Actions 的 `js` / `e2e` job 能通过 pnpm 安装步骤。
+
+## GitHub Actions：Node 22 / 24 的 Prettier 导入排序不一致
+
+- **现象**：本地 Node 24 执行 `pnpm lint` 通过，GitHub Actions 的 Node 22 却在服务端测试文件报 `prettier/prettier`，要求把 `fastify` 移到 `node:test` 前；在 CI 执行 `--fix` 后又会导致本地失败。
+- **根因**：`@ianvs/prettier-plugin-sort-imports` 在加载时通过当前 Node 的 `module.builtinModules` 构造 `<BUILTIN_MODULES>` 正则。Node 22 的列表没有 `node:test`，于是把它误归为第三方模块；Node 24 已列出，两个版本因此生成相反顺序。
+- **处理**：根目录与扩展的 `.prettierrc.mjs` 使用 `builtinModules` 加显式 `node:test`、`node:test/reporters` 生成稳定正则，并直接放进 `importOrder`，不再依赖会随 Node 版本变化的 `<BUILTIN_MODULES>` 展开结果；全仓配置引用的排序插件也在根 `devDependencies` 中显式声明。
+- **验证**：分别用 Node 22 与 Node 24 执行 Prettier 检查均通过，再运行 `pnpm lint` 和服务端测试。

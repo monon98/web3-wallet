@@ -28,6 +28,9 @@ importers:
 
   .:
     devDependencies:
+      '@ianvs/prettier-plugin-sort-imports':
+        specifier: 4.1.1
+        version: 4.1.1(@vue/compiler-sfc@3.3.4)(prettier@3.8.1)
       prettier:
         specifier: 3.8.1
         version: 3.8.1
@@ -200,7 +203,7 @@ importers:
         version: 5.90.16(react@19.2.4)
       next:
         specifier: 16.4.2
-        version: 16.4.2(@playwright/test@1.64.1)(@types/node@22.10.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sass@1.106.1)
+        version: 16.4.2(@babel/core@7.29.0)(@playwright/test@1.64.1)(@types/node@22.10.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sass@1.106.1)
       react:
         specifier: 19.2.4
         version: 19.2.4
@@ -6951,7 +6954,7 @@ snapshots:
       '@babel/traverse': 7.29.0
       '@babel/types': 7.29.0
       prettier: 3.8.1
-      semver: 7.7.4
+      semver: 7.8.5
     optionalDependencies:
       '@vue/compiler-sfc': 3.3.4
     transitivePeerDependencies:
@@ -11524,7 +11527,7 @@ snapshots:
       sax: 1.6.0
     optional: true
 
-  next@16.4.2(@playwright/test@1.64.1)(@types/node@22.10.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sass@1.106.1):
+  next@16.4.2(@babel/core@7.29.0)(@playwright/test@1.64.1)(@types/node@22.10.2)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(sass@1.106.1):
     dependencies:
       '@next/env': 16.4.2
       '@swc/helpers': 0.5.23
@@ -11533,7 +11536,7 @@ snapshots:
       postcss: 8.5.23
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
-      styled-jsx: 5.1.6(react@19.2.4)
+      styled-jsx: 5.1.6(@babel/core@7.29.0)(react@19.2.4)
     optionalDependencies:
       '@next/swc-darwin-arm64': 16.4.2
       '@next/swc-darwin-x64': 16.4.2
@@ -12518,10 +12521,12 @@ snapshots:
 
   strip-json-comments@3.1.1: {}
 
-  styled-jsx@5.1.6(react@19.2.4):
+  styled-jsx@5.1.6(@babel/core@7.29.0)(react@19.2.4):
     dependencies:
       client-only: 0.0.1
       react: 19.2.4
+    optionalDependencies:
+      '@babel/core': 7.29.0
 
   stylelint-config-recommended@18.0.0(stylelint@17.6.0(typescript@5.9.3)):
     dependencies:

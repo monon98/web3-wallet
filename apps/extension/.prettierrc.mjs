@@ -1,3 +1,9 @@
+import { builtinModules } from 'node:module';
+
+// 与根配置保持一致，避免 Node 22 / 24 对 node:test 的识别差异。
+const stableBuiltinModules = [...new Set([...builtinModules, 'node:test', 'node:test/reporters'])];
+const builtinModulesPattern = `^(?:node:)?(?:${stableBuiltinModules.join('|')})$`;
+
 /**
  * Prettier 格式化规则（与编辑器「默认格式化」、eslint-plugin-prettier 共用）
  */
@@ -16,7 +22,7 @@ export default {
   jsxSingleQuote: true,
   plugins: ['@ianvs/prettier-plugin-sort-imports'],
   importOrder: [
-    '<BUILTIN_MODULES>', // Node.js built-in modules
+    builtinModulesPattern, // Node.js built-in modules（含 Node 22 漏列的 node:test）
     '<THIRD_PARTY_MODULES>', // Imports not matched by other special words or groups.
     '', // Empty line
     '^@plasmo/(.*)$',
